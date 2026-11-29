@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  />
+
+  <meta
+    name="description"
+    content="ABC 三原子反應動力學與三維位能面互動模擬"
+  />
+
+  <title>ABC 三原子反應動力學</title>
+
+  <!-- 自訂樣式 -->
+  <link rel="stylesheet" href="./style.css" />
+
+  <!-- Three.js -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <!-- 頁首 -->
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Chemical Kinetics Interactive Model</p>
+
+      <h1>ABC 三原子反應動力學</h1>
+
+      <p class="subtitle">
+        觀察 AB 斷鍵、BC 成鍵，以及非反應性碰撞在三維位能面上的運動。
+      </p>
+    </div>
+  </header>
+
+  <main class="page-layout">
+    <!-- 左側控制面板 -->
+    <aside class="control-panel">
+      <section class="panel-section">
+        <h2>軌跡選擇</h2>
+
+        <div class="trajectory-buttons">
+          <button
+            type="button"
+            class="trajectory-button active"
+            data-mode="a"
+          >
+            <span class="button-label">(a)</span>
+            直接反應
+          </button>
+
+          <button
+            type="button"
+            class="trajectory-button"
+            data-mode="b"
+          >
+            <span class="button-label">(b)</span>
+            振動反應
+          </button>
+
+          <button
+            type="button"
+            class="trajectory-button"
+            data-mode="c"
+          >
+            <span class="button-label">(c)</span>
+            彈回碰撞
+          </button>
+
+          <button
+            type="button"
+            class="trajectory-button"
+            data-mode="d"
+          >
+            <span class="button-label">(d)</span>
+            振動但不反應
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h2>動畫控制</h2>
+
+        <div class="button-row">
+          <button
+            id="playButton"
+            type="button"
+            class="primary-button"
+          >
+            暫停
+          </button>
+
+          <button
+            id="resetButton"
+            type="button"
+            class="secondary-button"
+          >
+            重新播放
+          </button>
+        </div>
+
+        <label class="range-control" for="speedSlider">
+          <span>
+            動畫速度
+            <output id="speedValue">1.00×</output>
+          </span>
+
+          <input
+            id="speedSlider"
+            type="range"
+            min="0.2"
+            max="2.5"
+            step="0.05"
+            value="1"
+          />
+        </label>
+
+        <label class="range-control" for="heightSlider">
+          <span>
+            位能面高度
+            <output id="heightValue">1.00×</output>
+          </span>
+
+          <input
+            id="heightSlider"
+            type="range"
+            min="0.35"
+            max="2.5"
+            step="0.05"
+            value="1"
+          />
+        </label>
+      </section>
+
+      <section class="panel-section">
+        <h2>顯示設定</h2>
+
+        <label class="checkbox-control">
+          <input
+            id="wireframeCheckbox"
+            type="checkbox"
+          />
+          <span>顯示網格模式</span>
+        </label>
+
+        <label class="checkbox-control">
+          <input
+            id="autoRotateCheckbox"
+            type="checkbox"
+          />
+          <span>自動旋轉三維位能面</span>
+        </label>
+
+        <label class="checkbox-control">
+          <input
+            id="traceCheckbox"
+            type="checkbox"
+            checked
+          />
+          <span>顯示完整反應軌跡</span>
+        </label>
+      </section>
+
+      <section class="panel-section interaction-help">
+        <h2>三維操作方式</h2>
+
+        <ul>
+          <li>滑鼠左鍵拖曳：旋轉視角</li>
+          <li>滑鼠滾輪：放大或縮小</li>
+          <li>滑鼠右鍵拖曳：平移視角</li>
+          <li>觸控拖曳：旋轉視角</li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- 主要視覺化區域 -->
+    <section class="visualization-area">
+      <!-- 三維位能面 -->
+      <article class="visual-card pes-card">
+        <div class="card-header">
+          <div>
+            <p class="card-kicker">Potential Energy Surface</p>
+            <h2>三維位能面與反應軌跡</h2>
+          </div>
+
+          <div class="legend">
+            <span>
+              <i class="legend-dot trajectory-dot"></i>
+              完整反應軌跡
+            </span>
+
+            <span>
+              <i class="legend-dot current-dot"></i>
+              目前系統狀態
+            </span>
+          </div>
+        </div>
+
+        <!-- app.js 會在這裡建立 Three.js 畫布 -->
+        <div id="pesContainer" class="three-container">
+          <div class="axis-label axis-y">
+            位能
+          </div>
+
+          <div class="axis-label axis-x">
+            AB 鍵長
+          </div>
+
+          <div class="axis-label axis-z">
+            BC 鍵長
+          </div>
+        </div>
+      </article>
+
+      <div class="lower-grid">
+        <!-- 三原子動畫 -->
+        <article class="visual-card molecule-card">
+          <div class="card-header">
+            <div>
+              <p class="card-kicker">Molecular Motion</p>
+              <h2>三原子運動動畫</h2>
+            </div>
+
+            <span
+              id="reactionBadge"
+              class="status-badge reactive"
+            >
+              反應性碰撞
+            </span>
+          </div>
+
+          <!-- app.js 會在這裡建立分子動畫 -->
+          <div
+            id="moleculeContainer"
+            class="molecule-container"
+          ></div>
+
+          <div class="atom-legend">
+            <span>
+              <i class="atom-dot atom-a"></i>
+              原子 A
+            </span>
+
+            <span>
+              <i class="atom-dot atom-b"></i>
+              原子 B
+            </span>
+
+            <span>
+              <i class="atom-dot atom-c"></i>
+              原子 C
+            </span>
+          </div>
+        </article>
+
+        <!-- 即時反應座標 -->
+        <article class="visual-card data-card">
+          <div class="card-header">
+            <div>
+              <p class="card-kicker">Reaction Coordinates</p>
+              <h2>即時反應座標</h2>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-item">
+              <span>目前軌跡</span>
+              <strong id="modeDisplay">(a)</strong>
+            </div>
+
+            <div class="data-item">
+              <span>AB 鍵長</span>
+              <strong id="rabDisplay">1.05 Å</strong>
+            </div>
+
+            <div class="data-item">
+              <span>BC 鍵長</span>
+              <strong id="rbcDisplay">3.30 Å</strong>
+            </div>
+
+            <div class="data-item">
+              <span>相對位能</span>
+              <strong id="energyDisplay">0.00</strong>
+            </div>
+          </div>
+
+          <div class="bond-status">
+            <div>
+              <span>AB 鍵</span>
+
+              <strong
+                id="abStatus"
+                class="bond-formed"
+              >
+                已形成
+              </strong>
+            </div>
+
+            <div>
+              <span>BC 鍵</span>
+
+              <strong
+                id="bcStatus"
+                class="bond-broken"
+              >
+                未形成
+              </strong>
+            </div>
+          </div>
+
+          <div class="progress-block">
+            <div class="progress-label">
+              <span>動畫進度</span>
+              <span id="progressValue">0%</span>
+            </div>
+
+            <div class="progress-track">
+              <div
+                id="progressBar"
+                class="progress-bar"
+              ></div>
+            </div>
+          </div>
+
+          <p
+            id="trajectoryDescription"
+            class="trajectory-description"
+          >
+            A–B 分子接近 C，系統跨越過渡區域後，
+            AB 逐漸斷裂並形成 BC。
+          </p>
+        </article>
+      </div>
+
+      <!-- 模型說明 -->
+      <article class="explanation-card">
+        <h2>模型解讀</h2>
+
+        <div class="explanation-grid">
+          <div>
+            <h3>(a)、(b)：反應性軌跡</h3>
+
+            <p>
+              系統由 AB + C 反應物通道出發，進入位能面的中央區域。
+              當軌跡成功通過過渡區域後，AB 鍵逐漸拉長，
+              BC 鍵逐漸縮短，最後形成 A + BC。
+            </p>
+          </div>
+
+          <div>
+            <h3>(c)、(d)：非反應性軌跡</h3>
+
+            <p>
+              系統雖然靠近反應區域，但沒有成功進入生成物通道。
+              碰撞能量可能轉換成平移能或振動能，最後仍回到
+              AB + C，因此 AB 沒有完全斷鍵。
+            </p>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      教學用定性模型｜ABC 三原子交換反應：
+      AB + C → A + BC
+    </p>
+  </footer>
+
+  <!-- 主要 Three.js 程式 -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
