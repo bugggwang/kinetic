@@ -1,22 +1,28 @@
+/* =========================================================
+   基本設定
+========================================================= */
+
 :root {
   color-scheme: dark;
 
-  --background: #07111f;
-  --panel: rgba(13, 28, 48, 0.94);
-  --border: rgba(148, 197, 255, 0.18);
+  --background: #050b13;
+  --panel: rgba(10, 23, 39, 0.96);
+  --panel-light: rgba(15, 34, 56, 0.96);
+  --border: rgba(135, 192, 255, 0.18);
 
-  --text: #eff7ff;
-  --muted: #9bb0c8;
+  --text: #edf7ff;
+  --muted: #94abc2;
 
-  --cyan: #36d7ff;
+  --cyan: #37d7ff;
   --blue: #4d7cff;
-  --yellow: #ffd45a;
   --green: #4ee6a1;
-  --red: #ff6379;
+  --yellow: #ffd45a;
+  --red: #ff5b73;
+  --purple: #a66cff;
 
-  --header-height: 76px;
-  --footer-height: 28px;
-  --gap: 12px;
+  --gap: 8px;
+  --radius: 13px;
+  --header-height: 48px;
 }
 
 * {
@@ -38,16 +44,19 @@ body {
     radial-gradient(
       circle at 15% 10%,
       rgba(77, 124, 255, 0.16),
-      transparent 34%
+      transparent 32%
     ),
     radial-gradient(
-      circle at 85% 20%,
-      rgba(54, 215, 255, 0.12),
-      transparent 34%
+      circle at 85% 15%,
+      rgba(55, 215, 255, 0.10),
+      transparent 32%
     ),
-    linear-gradient(180deg, #081525 0%, #050b14 100%);
+    linear-gradient(180deg, #081522 0%, #04080f 100%);
   font-family:
-    Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei",
+    Inter,
+    "Noto Sans TC",
+    "PingFang TC",
+    "Microsoft JhengHei",
     sans-serif;
 }
 
@@ -61,58 +70,43 @@ button {
 }
 
 /* =========================================================
-   頁首
+   整體單畫面版面
 ========================================================= */
 
-.hero {
-  display: flex;
-  align-items: center;
-  height: var(--header-height);
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--border);
-  background: rgba(5, 13, 24, 0.72);
-  backdrop-filter: blur(16px);
-}
+.app-layout {
+  display: grid;
+  grid-template-columns:
+    205px
+    minmax(430px, 1.65fr)
+    minmax(295px, 0.8fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gap);
 
-.hero h1 {
-  margin: 2px 0;
-  font-size: clamp(1.3rem, 2.2vw, 2rem);
-  line-height: 1.1;
-}
+  width: 100vw;
+  height: 100dvh;
 
-.eyebrow,
-.card-kicker {
   margin: 0;
-  color: var(--cyan);
-  font-size: 0.61rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.subtitle {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 0.75rem;
+  padding: var(--gap);
+  overflow: hidden;
 }
 
 /* =========================================================
-   全頁單螢幕布局
+   通用卡片樣式
 ========================================================= */
 
-.page-layout {
-  display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
-  gap: var(--gap);
-
-  width: 100%;
-  height: calc(
-    100dvh - var(--header-height) - var(--footer-height)
-  );
-
-  margin: 0;
-  padding: 12px;
+.control-panel,
+.surface-card,
+.molecule-card,
+.data-card {
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
+
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(16px);
 }
 
 /* =========================================================
@@ -122,93 +116,138 @@ button {
 .control-panel {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
+  height: 100%;
+}
 
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--panel);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+.app-title {
+  flex: 0 0 auto;
+  padding: 14px 12px 12px;
+  border-bottom: 1px solid var(--border);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(55, 215, 255, 0.09),
+      rgba(77, 124, 255, 0.05)
+    );
+}
+
+.app-title .eyebrow {
+  margin: 0 0 4px;
+  color: var(--cyan);
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.app-title h1 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.app-title > p:last-child {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.62rem;
 }
 
 .panel-section {
-  padding: 10px 13px;
+  flex: 0 0 auto;
+  padding: 10px 11px;
   border-bottom: 1px solid var(--border);
 }
 
-.panel-section:last-child {
-  border-bottom: none;
+.panel-section h2 {
+  margin: 0 0 7px;
+  color: var(--text);
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
 }
 
-.panel-section h2 {
-  margin: 0 0 8px;
-  font-size: 0.78rem;
-}
+/* 軌跡按鈕 */
 
 .trajectory-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 5px;
 }
 
 .trajectory-button {
-  display: flex;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px;
   align-items: center;
-  justify-content: center;
 
-  min-height: 34px;
-  padding: 6px;
+  min-height: 32px;
+  padding: 5px 6px;
 
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 8px;
 
   color: var(--muted);
   background: rgba(255, 255, 255, 0.025);
-  font-size: 0.68rem;
+  font-size: 0.59rem;
   cursor: pointer;
-  transition: 160ms ease;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background 150ms ease,
+    transform 150ms ease;
 }
 
 .trajectory-button:hover {
   color: var(--text);
-  border-color: rgba(54, 215, 255, 0.55);
+  border-color: rgba(55, 215, 255, 0.65);
+  transform: translateY(-1px);
 }
 
 .trajectory-button.active {
   color: var(--text);
   border-color: var(--cyan);
-  background: linear-gradient(
-    135deg,
-    rgba(54, 215, 255, 0.17),
-    rgba(77, 124, 255, 0.12)
-  );
+  background:
+    linear-gradient(
+      135deg,
+      rgba(55, 215, 255, 0.17),
+      rgba(77, 124, 255, 0.12)
+    );
+  box-shadow: 0 0 16px rgba(55, 215, 255, 0.08);
 }
 
-.button-label {
+.mode-label {
   color: var(--yellow);
   font-weight: 800;
 }
 
+.button-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 播放按鈕 */
+
 .button-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 5px;
 }
 
 .primary-button,
 .secondary-button {
-  min-height: 32px;
-  padding: 5px 8px;
+  min-height: 31px;
+  padding: 5px 7px;
+
   border-radius: 8px;
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   cursor: pointer;
 }
 
 .primary-button {
   border: none;
-  color: #03111b;
-  background: linear-gradient(135deg, var(--cyan), #70f0c2);
+  color: #03131c;
+  background:
+    linear-gradient(135deg, var(--cyan), #70edbd);
   font-weight: 800;
 }
 
@@ -217,126 +256,165 @@ button {
   background: rgba(255, 255, 255, 0.035);
 }
 
+.primary-button:hover,
+.secondary-button:hover {
+  filter: brightness(1.08);
+}
+
+/* 滑桿 */
+
 .range-control {
   display: grid;
-  gap: 4px;
+  gap: 3px;
   margin-top: 8px;
 }
 
 .range-control > span {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.6rem;
 }
 
 .range-control output {
   color: var(--cyan);
+  font-variant-numeric: tabular-nums;
 }
 
 input[type="range"] {
   width: 100%;
-  height: 14px;
+  height: 13px;
   margin: 0;
   accent-color: var(--cyan);
 }
+
+/* 核取方塊 */
 
 .checkbox-control {
   display: flex;
-  gap: 7px;
+  gap: 6px;
   align-items: center;
-  margin: 6px 0;
+
+  margin: 5px 0;
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.6rem;
+  cursor: pointer;
 }
 
 .checkbox-control input {
+  width: 13px;
+  height: 13px;
   margin: 0;
   accent-color: var(--cyan);
 }
 
-.interaction-help {
-  flex: 1;
+.interaction-section {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
-.interaction-help ul {
+.interaction-section ul {
   margin: 0;
-  padding-left: 17px;
+  padding-left: 16px;
+
   color: var(--muted);
-  font-size: 0.64rem;
-  line-height: 1.55;
+  font-size: 0.59rem;
+  line-height: 1.65;
+}
+
+.reaction-equation {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 8px;
+
+  color: var(--text);
+  background: rgba(55, 215, 255, 0.04);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.reaction-arrow {
+  color: var(--cyan);
+  font-size: 0.9rem;
 }
 
 /* =========================================================
-   右側視覺化區域
+   卡片標題
 ========================================================= */
-
-.visualization-area {
-  display: grid;
-  grid-template-rows:
-    minmax(0, 1.65fr)
-    minmax(0, 1fr);
-  gap: var(--gap);
-
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.visual-card {
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--panel);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
-}
-
-/* 隱藏底部長篇說明，避免需要向下捲動 */
-.explanation-card {
-  display: none;
-}
 
 .card-header {
   display: flex;
-  gap: 12px;
+  gap: 9px;
   align-items: center;
   justify-content: space-between;
 
-  height: 48px;
-  padding: 8px 14px;
+  height: var(--header-height);
+  min-height: var(--header-height);
+  padding: 7px 11px;
+
   border-bottom: 1px solid var(--border);
+  background: rgba(6, 16, 28, 0.56);
 }
 
-.card-header h2 {
-  margin: 2px 0 0;
-  font-size: 0.86rem;
+.header-title {
+  min-width: 0;
+}
+
+.header-title p {
+  margin: 0 0 2px;
+  color: var(--cyan);
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.header-title h2 {
+  overflow: hidden;
+  margin: 0;
+
+  font-size: 0.76rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* =========================================================
-   3D 位能面
+   中間 3D 位能面
 ========================================================= */
 
-.pes-card {
+.surface-card {
   display: grid;
-  grid-template-rows: 48px minmax(0, 1fr);
+  grid-template-rows:
+    var(--header-height)
+    minmax(0, 1fr);
+
+  width: 100%;
+  height: 100%;
 }
 
 .three-container {
   position: relative;
+
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
-  height: 100%;
 
   background:
     radial-gradient(
       circle at center,
-      rgba(31, 66, 102, 0.22),
-      transparent 55%
+      rgba(37, 79, 119, 0.24),
+      transparent 58%
     ),
-    linear-gradient(180deg, #081321, #040a12);
+    linear-gradient(180deg, #081421, #030810);
 }
 
 .three-container canvas,
@@ -346,47 +424,34 @@ input[type="range"] {
   height: 100%;
 }
 
-.axis-label {
-  position: absolute;
-  z-index: 5;
-
-  padding: 4px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-
-  color: var(--muted);
-  background: rgba(2, 8, 15, 0.76);
-  font-size: 0.6rem;
-  pointer-events: none;
-}
-
-.axis-y {
-  top: 8px;
-  left: 8px;
-}
-
-.axis-x {
-  right: 8px;
-  bottom: 8px;
-}
-
-.axis-z {
-  bottom: 8px;
-  left: 8px;
-}
-
-.legend {
+.surface-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 9px;
+
   color: var(--muted);
-  font-size: 0.63rem;
+  font-size: 0.52rem;
 }
 
-.legend span {
+.surface-legend span {
   display: inline-flex;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
+}
+
+.legend-line {
+  display: inline-block;
+  width: 13px;
+  height: 2px;
+  border-radius: 999px;
+}
+
+.full-path {
+  background: var(--yellow);
+}
+
+.passed-path {
+  background: #ffffff;
 }
 
 .legend-dot {
@@ -396,60 +461,124 @@ input[type="range"] {
   border-radius: 50%;
 }
 
-.trajectory-dot {
-  background: var(--yellow);
-}
-
-.current-dot {
+.current-state {
   background: var(--red);
   box-shadow: 0 0 8px var(--red);
 }
 
+.axis-label,
+.surface-instructions {
+  position: absolute;
+  z-index: 4;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+
+  color: var(--muted);
+  background: rgba(2, 8, 14, 0.72);
+  font-size: 0.55rem;
+  pointer-events: none;
+}
+
+.axis-label {
+  padding: 4px 6px;
+}
+
+.energy-axis {
+  top: 8px;
+  left: 8px;
+}
+
+.ab-axis {
+  right: 8px;
+  bottom: 8px;
+}
+
+.bc-axis {
+  bottom: 8px;
+  left: 8px;
+}
+
+.surface-instructions {
+  top: 8px;
+  right: 8px;
+  padding: 4px 7px;
+}
+
 /* =========================================================
-   下方分子動畫與資料
+   右側欄
 ========================================================= */
 
-.lower-grid {
+.right-column {
   display: grid;
-  grid-template-columns:
-    minmax(0, 1.5fr)
-    minmax(275px, 0.8fr);
+  grid-template-rows:
+    minmax(245px, 1.08fr)
+    minmax(245px, 0.92fr);
   gap: var(--gap);
 
   min-width: 0;
   min-height: 0;
+  height: 100%;
 }
+
+/* =========================================================
+   分子動畫
+========================================================= */
 
 .molecule-card {
   display: grid;
-  grid-template-rows: 48px minmax(0, 1fr) 30px;
+  grid-template-rows:
+    var(--header-height)
+    minmax(0, 1fr)
+    27px;
+
+  min-width: 0;
+  min-height: 0;
 }
 
 .molecule-container {
+  position: relative;
+
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
-  height: 100%;
 
   background:
     radial-gradient(
       circle at center,
-      rgba(45, 91, 132, 0.18),
-      transparent 50%
+      rgba(43, 91, 136, 0.22),
+      transparent 55%
     ),
-    #050d17;
+    #050d16;
+}
+
+.phase-label {
+  position: absolute;
+  z-index: 4;
+  right: 7px;
+  bottom: 7px;
+
+  padding: 4px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+
+  color: var(--muted);
+  background: rgba(3, 10, 17, 0.76);
+  font-size: 0.53rem;
+  pointer-events: none;
 }
 
 .atom-legend {
   display: flex;
-  gap: 16px;
+  gap: 17px;
   align-items: center;
   justify-content: center;
 
-  padding: 5px;
   border-top: 1px solid var(--border);
 
   color: var(--muted);
-  font-size: 0.62rem;
+  font-size: 0.56rem;
 }
 
 .atom-legend span {
@@ -459,49 +588,64 @@ input[type="range"] {
 }
 
 .atom-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .atom-a {
-  background: #ff506b;
+  background: #ff526d;
 }
 
 .atom-b {
-  background: #f2f7ff;
+  background: #f3f8ff;
 }
 
 .atom-c {
-  background: #4bbaff;
+  background: #47baff;
 }
 
 .status-badge {
-  padding: 5px 8px;
+  flex: 0 0 auto;
+
+  padding: 5px 7px;
   border-radius: 999px;
-  font-size: 0.6rem;
+
+  font-size: 0.52rem;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .status-badge.reactive {
-  color: #062014;
+  color: #052015;
   background: var(--green);
 }
 
 .status-badge.non-reactive {
-  color: #251604;
+  color: #261704;
   background: var(--yellow);
 }
 
 /* =========================================================
-   即時資料卡片
+   即時資料
 ========================================================= */
 
 .data-card {
   display: grid;
-  grid-template-rows: 48px auto auto auto minmax(0, 1fr);
+  grid-template-rows:
+    var(--header-height)
+    auto
+    auto
+    auto
+    minmax(0, 1fr);
+
+  min-width: 0;
   min-height: 0;
-  overflow: hidden;
+}
+
+.mode-display {
+  color: var(--yellow);
+  font-size: 0.9rem;
 }
 
 .data-grid {
@@ -509,52 +653,59 @@ input[type="range"] {
   grid-template-columns: 1fr 1fr;
   gap: 1px;
 
-  margin: 8px 10px 6px;
+  margin: 7px 8px 5px;
   overflow: hidden;
 
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--border);
 }
 
 .data-item {
   display: grid;
   gap: 2px;
-  padding: 7px 9px;
+  padding: 6px 7px;
   background: #0b192a;
 }
 
 .data-item span {
   color: var(--muted);
-  font-size: 0.58rem;
+  font-size: 0.52rem;
 }
 
 .data-item strong {
   color: var(--cyan);
-  font-size: 0.76rem;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.bond-status {
+.bond-status-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin: 0 10px;
+  gap: 5px;
+  margin: 0 8px;
 }
 
-.bond-status > div {
+.bond-status-item {
   display: grid;
   gap: 2px;
-  padding: 6px 8px;
+
+  min-width: 0;
+  padding: 5px 6px;
 
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 7px;
 
   color: var(--muted);
-  font-size: 0.6rem;
+  font-size: 0.52rem;
 }
 
-.bond-status strong {
-  font-size: 0.64rem;
+.bond-status-item strong {
+  overflow: hidden;
+
+  font-size: 0.55rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bond-formed {
@@ -569,21 +720,14 @@ input[type="range"] {
   color: var(--red);
 }
 
-.progress-block {
-  margin: 8px 10px 0;
-}
-
-.progress-label {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 4px;
-  color: var(--muted);
-  font-size: 0.58rem;
+.progress-section {
+  margin: 6px 8px 0;
 }
 
 .progress-track {
   overflow: hidden;
   height: 5px;
+
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
 }
@@ -591,213 +735,300 @@ input[type="range"] {
 .progress-bar {
   width: 0%;
   height: 100%;
+
   border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    var(--blue),
-    var(--cyan),
-    var(--green)
-  );
+  background:
+    linear-gradient(
+      90deg,
+      var(--blue),
+      var(--cyan),
+      var(--green)
+    );
 }
 
 .trajectory-description {
   align-self: center;
-  margin: 6px 10px 8px;
   overflow: hidden;
 
+  margin: 5px 8px 7px;
+
   color: var(--muted);
-  font-size: 0.62rem;
-  line-height: 1.45;
+  font-size: 0.56rem;
+  line-height: 1.4;
 }
 
 /* =========================================================
-   頁尾
-========================================================= */
-
-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  height: var(--footer-height);
-  padding: 0 12px;
-
-  color: #71879f;
-  font-size: 0.58rem;
-}
-
-footer p {
-  margin: 0;
-}
-
-/* =========================================================
-   螢幕高度較低時進一步壓縮
+   高度較低的桌面螢幕
 ========================================================= */
 
 @media (max-height: 720px) {
   :root {
-    --header-height: 58px;
-    --footer-height: 22px;
-    --gap: 8px;
+    --header-height: 42px;
   }
 
-  .hero {
-    padding: 6px 14px;
+  .app-layout {
+    grid-template-columns:
+      190px
+      minmax(400px, 1.7fr)
+      minmax(275px, 0.78fr);
   }
 
-  .hero h1 {
-    font-size: 1.25rem;
+  .app-title {
+    padding: 9px 10px 8px;
   }
 
-  .subtitle {
+  .app-title h1 {
+    font-size: 0.85rem;
+  }
+
+  .app-title > p:last-child {
     display: none;
-  }
-
-  .page-layout {
-    grid-template-columns: 210px minmax(0, 1fr);
-    gap: 8px;
-    padding: 8px;
   }
 
   .panel-section {
-    padding: 7px 10px;
-  }
-
-  .interaction-help {
-    display: none;
-  }
-
-  .trajectory-button {
-    min-height: 29px;
-    padding: 4px;
-  }
-
-  .checkbox-control {
-    margin: 3px 0;
-  }
-}
-
-/* =========================================================
-   平板與手機
-   小螢幕仍維持單畫面，但控制列改到上方
-========================================================= */
-
-@media (max-width: 850px) {
-  :root {
-    --header-height: 56px;
-    --footer-height: 20px;
-    --gap: 7px;
-  }
-
-  .hero {
-    padding: 6px 10px;
-  }
-
-  .hero h1 {
-    font-size: 1.1rem;
-  }
-
-  .eyebrow,
-  .subtitle {
-    display: none;
-  }
-
-  .page-layout {
-    grid-template-columns: 1fr;
-    grid-template-rows: 108px minmax(0, 1fr);
-    gap: 7px;
-    padding: 7px;
-  }
-
-  .control-panel {
-    display: grid;
-    grid-template-columns: 1.2fr 1fr 1fr;
-  }
-
-  .panel-section {
-    min-width: 0;
-    padding: 7px;
-    border-right: 1px solid var(--border);
-    border-bottom: none;
+    padding: 7px 9px;
   }
 
   .panel-section h2 {
     margin-bottom: 5px;
-    font-size: 0.66rem;
-  }
-
-  .interaction-help {
-    display: none;
   }
 
   .trajectory-button {
-    min-height: 26px;
-    padding: 3px;
-    font-size: 0.57rem;
+    min-height: 27px;
+    padding: 3px 5px;
+  }
+
+  .primary-button,
+  .secondary-button {
+    min-height: 27px;
   }
 
   .range-control {
-    margin-top: 4px;
+    margin-top: 5px;
   }
 
   .checkbox-control {
     margin: 3px 0;
-    font-size: 0.56rem;
   }
 
-  .visualization-area {
-    grid-template-rows:
-      minmax(0, 1.4fr)
-      minmax(0, 1fr);
-  }
-
-  .lower-grid {
-    grid-template-columns: minmax(0, 1.1fr) minmax(230px, 0.9fr);
-  }
-}
-
-/* 手機直向空間過窄時，只保留必要內容 */
-@media (max-width: 580px) {
-  .page-layout {
-    grid-template-rows: 98px minmax(0, 1fr);
-  }
-
-  .control-panel {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .control-panel .panel-section:nth-child(3),
-  .legend,
-  .atom-legend,
-  .trajectory-description {
+  .interaction-section {
     display: none;
   }
 
-  .visualization-area {
+  .reaction-equation {
+    min-height: 31px;
+    padding: 5px;
+  }
+
+  .right-column {
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .trajectory-description {
+    font-size: 0.52rem;
+  }
+}
+
+/* =========================================================
+   中等寬度螢幕
+========================================================= */
+
+@media (max-width: 1100px) {
+  .app-layout {
+    grid-template-columns:
+      180px
+      minmax(350px, 1.45fr)
+      minmax(245px, 0.75fr);
+  }
+
+  .surface-legend {
+    display: none;
+  }
+
+  .surface-instructions {
+    display: none;
+  }
+
+  .button-text {
+    font-size: 0.54rem;
+  }
+}
+
+/* =========================================================
+   平板版
+========================================================= */
+
+@media (max-width: 820px) {
+  .app-layout {
+    grid-template-columns:
+      145px
+      minmax(0, 1fr);
     grid-template-rows:
-      minmax(0, 1.25fr)
+      minmax(0, 1.2fr)
+      minmax(0, 0.8fr);
+  }
+
+  .control-panel {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+
+  .surface-card {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .right-column {
+    grid-column: 2;
+    grid-row: 2;
+
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .app-title {
+    padding: 9px;
+  }
+
+  .app-title h1 {
+    font-size: 0.78rem;
+  }
+
+  .trajectory-buttons {
+    grid-template-columns: 1fr;
+  }
+
+  .trajectory-button {
+    min-height: 27px;
+  }
+
+  .display-section {
+    display: none;
+  }
+
+  .interaction-section {
+    display: none;
+  }
+
+  .molecule-card {
+    grid-template-rows:
+      var(--header-height)
       minmax(0, 1fr);
   }
 
-  .lower-grid {
+  .atom-legend {
+    display: none;
+  }
+
+  .trajectory-description {
+    display: none;
+  }
+}
+
+/* =========================================================
+   手機版
+========================================================= */
+
+@media (max-width: 580px) {
+  :root {
+    --header-height: 37px;
+    --gap: 5px;
+    --radius: 9px;
+  }
+
+  .app-layout {
+    grid-template-columns:
+      105px
+      minmax(0, 1fr);
+    grid-template-rows:
+      minmax(0, 1.25fr)
+      minmax(0, 0.75fr);
+
+    padding: 5px;
+  }
+
+  .app-title .eyebrow,
+  .app-title > p:last-child {
+    display: none;
+  }
+
+  .app-title h1 {
+    font-size: 0.65rem;
+  }
+
+  .app-title {
+    padding: 8px 6px;
+  }
+
+  .panel-section {
+    padding: 6px;
+  }
+
+  .panel-section h2 {
+    font-size: 0.57rem;
+  }
+
+  .trajectory-button {
+    display: flex;
+    justify-content: center;
+    min-height: 26px;
+    font-size: 0.52rem;
+  }
+
+  .button-text {
+    display: none;
+  }
+
+  .button-row {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .primary-button,
+  .secondary-button {
+    min-height: 25px;
+    font-size: 0.52rem;
+  }
+
+  .range-control > span {
+    font-size: 0.5rem;
+  }
+
+  .display-section,
+  .interaction-section,
+  .reaction-equation {
+    display: none;
+  }
+
+  .right-column {
+    grid-template-columns: 1fr;
   }
 
   .data-card {
     display: none;
   }
 
-  .molecule-card {
-    grid-template-rows: 42px minmax(0, 1fr);
+  .header-title p {
+    display: none;
+  }
+
+  .header-title h2 {
+    font-size: 0.62rem;
   }
 
   .card-header {
-    height: 42px;
-    padding: 6px 9px;
+    padding: 5px 7px;
   }
 
-  .pes-card {
-    grid-template-rows: 42px minmax(0, 1fr);
+  .surface-instructions,
+  .surface-legend {
+    display: none;
+  }
+
+  .status-badge {
+    font-size: 0.46rem;
+  }
+
+  .axis-label {
+    font-size: 0.46rem;
   }
 }
