@@ -1,26 +1,22 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="UTF-8">
 
   <meta
     name="viewport"
     content="width=device-width, initial-scale=1.0"
-  />
+  >
 
   <meta
     name="description"
-    content="ABC 三原子反應動力學與三維位能面互動模擬"
-  />
+    content="ABC 三原子反應的位能面與分子運動模擬"
+  >
 
-  <title>ABC 三原子反應動力學</title>
+  <title>ABC 三原子反應</title>
 
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css">
 
-  <!--
-    Three.js 與 OrbitControls。
-    主程式和 addons 必須使用相同版本。
-  -->
   <script type="importmap">
     {
       "imports": {
@@ -33,17 +29,17 @@
 
 <body>
   <main class="app-layout">
-    <!-- ===================================================
-         左側控制面板
-    ==================================================== -->
+    <!-- 左側控制面板 -->
     <aside class="control-panel">
-      <div class="app-title">
+      <header class="app-title">
         <p class="eyebrow">Chemical Kinetics</p>
         <h1>ABC 三原子反應</h1>
-        <p>位能面與分子運動模擬</p>
-      </div>
 
-      <!-- 軌跡選擇 -->
+        <p class="subtitle">
+          位能面與分子運動模擬
+        </p>
+      </header>
+
       <section class="panel-section">
         <h2>軌跡選擇</h2>
 
@@ -54,7 +50,7 @@
             data-mode="a"
           >
             <span class="mode-label">(a)</span>
-            <span class="button-text">直接反應</span>
+            <span>直接反應</span>
           </button>
 
           <button
@@ -63,7 +59,7 @@
             data-mode="b"
           >
             <span class="mode-label">(b)</span>
-            <span class="button-text">振動反應</span>
+            <span>振動反應</span>
           </button>
 
           <button
@@ -72,7 +68,7 @@
             data-mode="c"
           >
             <span class="mode-label">(c)</span>
-            <span class="button-text">彈回碰撞</span>
+            <span>彈回碰撞</span>
           </button>
 
           <button
@@ -81,12 +77,11 @@
             data-mode="d"
           >
             <span class="mode-label">(d)</span>
-            <span class="button-text">振動未反應</span>
+            <span>振動未反應</span>
           </button>
         </div>
       </section>
 
-      <!-- 動畫控制 -->
       <section class="panel-section">
         <h2>動畫控制</h2>
 
@@ -121,7 +116,7 @@
             max="2.50"
             step="0.05"
             value="1.00"
-          />
+          >
         </label>
 
         <label class="range-control" for="heightSlider">
@@ -137,19 +132,19 @@
             max="2.50"
             step="0.05"
             value="1.00"
-          />
+          >
         </label>
       </section>
 
-      <!-- 顯示設定 -->
-      <section class="panel-section display-section">
+      <section class="panel-section">
         <h2>顯示設定</h2>
 
         <label class="checkbox-control">
           <input
             id="wireframeCheckbox"
             type="checkbox"
-          />
+          >
+
           <span>位能面網格模式</span>
         </label>
 
@@ -157,7 +152,8 @@
           <input
             id="autoRotateCheckbox"
             type="checkbox"
-          />
+          >
+
           <span>自動旋轉視角</span>
         </label>
 
@@ -166,12 +162,12 @@
             id="traceCheckbox"
             type="checkbox"
             checked
-          />
+          >
+
           <span>顯示完整軌跡</span>
         </label>
       </section>
 
-      <!-- 操作提示 -->
       <section class="panel-section interaction-section">
         <h2>3D 操作</h2>
 
@@ -182,7 +178,6 @@
         </ul>
       </section>
 
-      <!-- 反應式 -->
       <div class="reaction-equation">
         <span>AB + C</span>
         <span class="reaction-arrow">→</span>
@@ -190,9 +185,7 @@
       </div>
     </aside>
 
-    <!-- ===================================================
-         中間：3D 位能面
-    ==================================================== -->
+    <!-- 中央 PES -->
     <section class="surface-card">
       <header class="card-header">
         <div class="header-title">
@@ -237,11 +230,8 @@
       </div>
     </section>
 
-    <!-- ===================================================
-         右側：分子動畫與資料
-    ==================================================== -->
+    <!-- 右側內容 -->
     <section class="right-column">
-      <!-- 分子動畫 -->
       <article class="molecule-card">
         <header class="card-header">
           <div class="header-title">
@@ -262,7 +252,7 @@
           class="molecule-container"
         >
           <div id="phaseLabel" class="phase-label">
-            反應物接近
+            C 接近 B
           </div>
         </div>
 
@@ -284,7 +274,6 @@
         </div>
       </article>
 
-      <!-- 即時資料 -->
       <article class="data-card">
         <header class="card-header">
           <div class="header-title">
@@ -292,7 +281,10 @@
             <h2>即時反應座標</h2>
           </div>
 
-          <strong id="modeDisplay" class="mode-display">
+          <strong
+            id="modeDisplay"
+            class="mode-display"
+          >
             (a)
           </strong>
         </header>
@@ -305,7 +297,7 @@
 
           <div class="data-item">
             <span>BC 鍵長</span>
-            <strong id="rbcDisplay">3.30 Å</strong>
+            <strong id="rbcDisplay">3.50 Å</strong>
           </div>
 
           <div class="data-item">
@@ -356,7 +348,7 @@
           id="trajectoryDescription"
           class="trajectory-description"
         >
-          A–B 接近 C，通過過渡區域後，AB 斷裂並形成 BC。
+          C 先接近 B，通過過渡區後，AB 斷裂並形成 BC。
         </p>
       </article>
     </section>
