@@ -122,6 +122,14 @@ const bondCenter = (bondMinimum + bondMaximum) / 2;
 
 const horizontalScale = 2.5;
 
+/*
+  PES 顯示的相對能量上限。
+
+  PES 高度、表面顏色與 Y 軸刻度都使用同一個上限。
+*/
+const displayedMaximumEnergy = 6.8;
+const energyHeightFactor = 0.76;
+
 const REACTANT_POINT = Object.freeze({
   rAB: 1.05,
   rBC: 3.50
@@ -141,15 +149,14 @@ let passedTrajectoryLine = null;
 let currentStateMarker = null;
 
 /*
-  網格搜尋得到的路徑。
+  新增：3D 座標軸群組。
 */
-
-let minimumEnergyPath = [];
+let pesAxesGroup = null;
 
 /*
-  經過簡化與平滑後，動畫真正使用的曲線。
+  最低能量路徑與平滑曲線。
 */
-
+let minimumEnergyPath = [];
 let minimumEnergyCurve = null;
 
 /* =========================================================
@@ -185,10 +192,6 @@ function repulsivePotential(
   );
 }
 
-/*
-  平滑取兩個能量通道中較低的一個。
-*/
-
 function softMinimum(
   firstValue,
   secondValue,
@@ -218,15 +221,10 @@ function softMinimum(
 /*
   教學用定性 PES：
 
-  V = V(R_AB, R_BC)
-
-  R_AB 短、R_BC 長：
-  AB + C。
-
-  R_AB 長、R_BC 短：
-  A + BC。
+  x 軸：R_AB
+  z 軸：R_BC
+  y 軸：相對位能
 */
-
 function potentialEnergy(rAB, rBC) {
   const reactantChannel =
     morsePotential(rAB) +
@@ -242,10 +240,6 @@ function potentialEnergy(rAB, rBC) {
     3.4
   );
 
-  /*
-    中央反應區的有限能障。
-  */
-
   const transitionBarrier =
     0.82 *
     gaussian2D(
@@ -256,10 +250,6 @@ function potentialEnergy(rAB, rBC) {
       0.18,
       0.18
     );
-
-  /*
-    反應物側狹長谷。
-  */
 
   const reactantValley =
     -0.34 *
@@ -272,10 +262,6 @@ function potentialEnergy(rAB, rBC) {
       0.70
     );
 
-  /*
-    生成物側狹長谷。
-  */
-
   const productValley =
     -0.34 *
     gaussian2D(
@@ -286,10 +272,6 @@ function potentialEnergy(rAB, rBC) {
       0.70,
       0.085
     );
-
-  /*
-    中央轉彎區的谷地。
-  */
 
   const cornerValleyOne =
     -0.30 *
@@ -313,20 +295,12 @@ function potentialEnergy(rAB, rBC) {
       0.13
     );
 
-  /*
-    兩個鍵長同時過短時的三體排斥。
-  */
-
   const threeBodyRepulsion =
     2.60 *
     Math.exp(
       -2.25 *
       (rAB + rBC - 1.46)
     );
-
-  /*
-    兩個鍵長都很長時稍微提高能量。
-  */
 
   const dissociationLift =
     0.22 *
@@ -359,11 +333,7 @@ function calculateEnergyRange() {
 
   const sampleCount = 110;
 
-  for (
-    let row = 0;
-    row < sampleCount;
-    row += 1
-  ) {
+  for (let row = 0; row < sampleCount; row += 1) {
     const rBC = mix(
       bondMinimum,
       bondMaximum,
@@ -403,18 +373,14 @@ function energyToHeight(energy) {
   const relativeEnergy =
     energy - energyMinimum;
 
-  /*
-    截斷極高排斥區，避免高能量牆遮住谷底。
-  */
-
   const clippedEnergy = Math.min(
     relativeEnergy,
-    6.8
+    displayedMaximumEnergy
   );
 
   return (
     clippedEnergy *
-    0.76 *
+    energyHeightFactor *
     heightScale
   );
 }
@@ -457,8 +423,7 @@ class MinimumPriorityQueue {
   push(item) {
     this.items.push(item);
 
-    let index =
-      this.items.length - 1;
+    let index = this.items.length - 1;
 
     while (index > 0) {
       const parentIndex =
@@ -509,8 +474,7 @@ class MinimumPriorityQueue {
         let smallestIndex = index;
 
         if (
-          leftIndex <
-            this.items.length &&
+          leftIndex < this.items.length &&
           this.items[leftIndex].priority <
             this.items[smallestIndex].priority
         ) {
@@ -518,8 +482,7 @@ class MinimumPriorityQueue {
         }
 
         if (
-          rightIndex <
-            this.items.length &&
+          rightIndex < this.items.length &&
           this.items[rightIndex].priority <
             this.items[smallestIndex].priority
         ) {
@@ -547,7 +510,7 @@ class MinimumPriorityQueue {
 }
 
 /* =========================================================
-   搜尋 PES 最低成本反應路徑
+   搜尋最低能量反應路徑
 ========================================================= */
 
 function findMinimumEnergyPath() {
@@ -602,10 +565,6 @@ function findMinimumEnergyPath() {
       gridSize - 1
     );
   }
-
-  /*
-    預先計算所有網格能量。
-  */
 
   for (
     let row = 0;
@@ -774,10 +733,6 @@ function findMinimumEnergyPath() {
           ? Math.SQRT2
           : 1;
 
-      /*
-        低能量位置成本低，高能量位置成本高。
-      */
-
       const energyCost =
         Math.exp(
           1.55 *
@@ -787,18 +742,10 @@ function findMinimumEnergyPath() {
           )
         );
 
-      /*
-        對突然上坡增加額外成本。
-      */
-
       const uphillCost =
         10 *
         uphillEnergy *
         uphillEnergy;
-
-      /*
-        避免進入兩個鍵都很長的解離區。
-      */
 
       const dissociationPenalty =
         8 *
@@ -840,10 +787,6 @@ function findMinimumEnergyPath() {
     }
   }
 
-  /*
-    由生成物回溯至反應物。
-  */
-
   const rawPath = [];
 
   let currentIndex = endIndex;
@@ -878,10 +821,6 @@ function findMinimumEnergyPath() {
 
   rawPath.reverse();
 
-  /*
-    搜尋失敗時使用備用低谷路徑。
-  */
-
   if (rawPath.length < 2) {
     minimumEnergyPath = [
       { ...REACTANT_POINT },
@@ -896,7 +835,6 @@ function findMinimumEnergyPath() {
     ];
 
     buildMinimumEnergyCurve();
-
     return;
   }
 
@@ -906,10 +844,7 @@ function findMinimumEnergyPath() {
 }
 
 /* =========================================================
-   簡化網格路徑
-
-   移除大量彼此距離很近的網格節點，
-   避免產生高頻、細碎抖動。
+   簡化及平滑路徑
 ========================================================= */
 
 function simplifyMinimumEnergyPath(
@@ -958,10 +893,6 @@ function simplifyMinimumEnergyPath(
 
   return simplifiedPath;
 }
-
-/* =========================================================
-   對簡化路徑再做平滑平均
-========================================================= */
 
 function smoothMinimumEnergyPath(
   path,
@@ -1029,19 +960,11 @@ function smoothMinimumEnergyPath(
   return smoothed;
 }
 
-/* =========================================================
-   建立連續平滑反應曲線
-========================================================= */
-
 function buildMinimumEnergyCurve() {
   if (minimumEnergyPath.length < 2) {
     minimumEnergyCurve = null;
     return;
   }
-
-  /*
-    第一步：刪除過密的網格點。
-  */
 
   const simplifiedPath =
     simplifyMinimumEnergyPath(
@@ -1049,22 +972,11 @@ function buildMinimumEnergyCurve() {
       0.11
     );
 
-  /*
-    第二步：進行低通平滑。
-  */
-
   const smoothedPath =
     smoothMinimumEnergyPath(
       simplifiedPath,
       3
     );
-
-  /*
-    第三步：轉成 centripetal Catmull–Rom 曲線。
-
-    centripetal 模式在急轉彎處較不容易
-    產生迴圈或過度超越控制點。
-  */
 
   const controlPoints =
     smoothedPath.map(
@@ -1084,25 +996,11 @@ function buildMinimumEnergyCurve() {
       0.5
     );
 
-  /*
-    提高弧長計算解析度，使 getPointAt()
-    的速度更加均勻。
-  */
-
   minimumEnergyCurve.arcLengthDivisions =
     600;
 
   minimumEnergyCurve.updateArcLengths();
-
-  console.log(
-    `最低谷路徑：${minimumEnergyPath.length} 個網格點，` +
-    `${controlPoints.length} 個平滑控制點。`
-  );
 }
-
-/* =========================================================
-   從平滑曲線取得反應座標
-========================================================= */
 
 function getMinimumEnergyPathPoint(
   progress
@@ -1114,11 +1012,6 @@ function getMinimumEnergyPathPoint(
       ...REACTANT_POINT
     };
   }
-
-  /*
-    getPointAt() 使用近似弧長參數化，
-    因此動畫速度較均勻。
-  */
 
   const point =
     minimumEnergyCurve.getPointAt(t);
@@ -1138,12 +1031,6 @@ function getMinimumEnergyPathPoint(
   };
 }
 
-/* =========================================================
-   取得平滑路徑的法向量
-
-   用於 (b) 的規律振動。
-========================================================= */
-
 function getMinimumEnergyPathNormal(
   progress
 ) {
@@ -1154,10 +1041,10 @@ function getMinimumEnergyPathNormal(
     };
   }
 
-  const t = clamp(progress, 0, 1);
-
   const tangent =
-    minimumEnergyCurve.getTangentAt(t);
+    minimumEnergyCurve.getTangentAt(
+      clamp(progress, 0, 1)
+    );
 
   const normalAB = -tangent.z;
   const normalBC = tangent.x;
@@ -1182,10 +1069,6 @@ function getMinimumEnergyPathNormal(
 
 /* =========================================================
    四種軌跡
-
-   (a)：平滑最低谷路徑，不加入振動。
-   (b)：相同路徑，加入低頻規律振動。
-   (c)、(d)：保持原本行為。
 ========================================================= */
 
 const trajectoryDescriptions = {
@@ -1205,20 +1088,9 @@ const trajectoryDescriptions = {
 function getTrajectory(mode, progress) {
   const t = clamp(progress, 0, 1);
 
-  /*
-    (a) 平滑地沿最低谷前進。
-  */
-
   if (mode === "a") {
     return getMinimumEnergyPathPoint(t);
   }
-
-  /*
-    (b) 沿最低谷前進，疊加規律振動。
-
-    振幅由原本約 0.13 Å 降為 0.10 Å；
-    振動次數由約 8 次降為約 5 次。
-  */
 
   if (mode === "b") {
     const base =
@@ -1226,10 +1098,6 @@ function getTrajectory(mode, progress) {
 
     const normal =
       getMinimumEnergyPathNormal(t);
-
-    /*
-      端點包絡，避免動畫循環時跳動。
-    */
 
     const startEnvelope =
       smootherStep(
@@ -1244,10 +1112,6 @@ function getTrajectory(mode, progress) {
           1
         )
       );
-
-    /*
-      在高能量山口附近降低振幅。
-    */
 
     const baseEnergy =
       potentialEnergy(
@@ -1276,13 +1140,6 @@ function getTrajectory(mode, progress) {
       endEnvelope *
       highEnergySuppression *
       Math.sin(10 * Math.PI * t);
-
-    /*
-      檢查振動後的位能。
-
-      若偏離谷底後能量升高過多，
-      自動縮小振幅。
-    */
 
     const candidateRAB =
       base.rAB +
@@ -1332,10 +1189,6 @@ function getTrajectory(mode, progress) {
     };
   }
 
-  /*
-    (c) 非反應性彈回。
-  */
-
   if (mode === "c") {
     const collision =
       Math.sin(Math.PI * t) ** 2;
@@ -1352,10 +1205,6 @@ function getTrajectory(mode, progress) {
         1.35 * collision
     };
   }
-
-  /*
-    (d) 振動但不反應。
-  */
 
   const collision =
     Math.sin(Math.PI * t) ** 2;
@@ -1501,16 +1350,498 @@ grid.material.opacity = 0.5;
 
 pesScene.add(grid);
 
-const axesHelper =
-  new THREE.AxesHelper(5.1);
+/* =========================================================
+   新增：XYZ 座標軸及標題
+========================================================= */
 
-axesHelper.position.set(
-  -4.5,
-  0,
-  -4.5
-);
+function createAxisTextSprite(
+  text,
+  options = {}
+) {
+  const {
+    textColor = "#ffffff",
+    backgroundColor =
+      "rgba(2, 8, 14, 0.82)",
+    borderColor =
+      "rgba(255, 255, 255, 0.24)",
+    fontSize = 38,
+    scale = 0.50
+  } = options;
 
-pesScene.add(axesHelper);
+  const canvas =
+    document.createElement("canvas");
+
+  const context =
+    canvas.getContext("2d");
+
+  const ratio = 2;
+
+  context.font =
+    `600 ${fontSize * ratio}px ` +
+    `"Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+
+  const textWidth =
+    context.measureText(text).width;
+
+  const paddingX = 22 * ratio;
+  const paddingY = 13 * ratio;
+
+  canvas.width = Math.ceil(
+    textWidth + paddingX * 2
+  );
+
+  canvas.height = Math.ceil(
+    fontSize * ratio +
+    paddingY * 2
+  );
+
+  context.font =
+    `600 ${fontSize * ratio}px ` +
+    `"Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+
+  context.fillStyle =
+    backgroundColor;
+
+  context.fillRect(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  context.strokeStyle =
+    borderColor;
+
+  context.lineWidth = 2 * ratio;
+
+  context.strokeRect(
+    ratio,
+    ratio,
+    canvas.width - 2 * ratio,
+    canvas.height - 2 * ratio
+  );
+
+  context.fillStyle = textColor;
+
+  context.fillText(
+    text,
+    canvas.width / 2,
+    canvas.height / 2
+  );
+
+  const texture =
+    new THREE.CanvasTexture(canvas);
+
+  texture.colorSpace =
+    THREE.SRGBColorSpace;
+
+  texture.minFilter =
+    THREE.LinearFilter;
+
+  texture.magFilter =
+    THREE.LinearFilter;
+
+  texture.generateMipmaps = false;
+
+  const material =
+    new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false
+    });
+
+  const sprite =
+    new THREE.Sprite(material);
+
+  const aspect =
+    canvas.width / canvas.height;
+
+  sprite.scale.set(
+    scale * aspect,
+    scale,
+    1
+  );
+
+  sprite.renderOrder = 30;
+
+  return sprite;
+}
+
+function createTickLine(
+  start,
+  end,
+  color
+) {
+  const geometry =
+    new THREE.BufferGeometry()
+      .setFromPoints([
+        start,
+        end
+      ]);
+
+  const material =
+    new THREE.LineBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.90
+    });
+
+  return new THREE.Line(
+    geometry,
+    material
+  );
+}
+
+function disposeObjectTree(object) {
+  object.traverse((child) => {
+    if (child.geometry) {
+      child.geometry.dispose();
+    }
+
+    if (child.material) {
+      const materials =
+        Array.isArray(child.material)
+          ? child.material
+          : [child.material];
+
+      materials.forEach((material) => {
+        if (material.map) {
+          material.map.dispose();
+        }
+
+        material.dispose();
+      });
+    }
+  });
+}
+
+function createPESAxes() {
+  if (pesAxesGroup) {
+    pesScene.remove(pesAxesGroup);
+    disposeObjectTree(pesAxesGroup);
+  }
+
+  pesAxesGroup = new THREE.Group();
+
+  const axisMinimum =
+    (bondMinimum - bondCenter) *
+    horizontalScale;
+
+  const axisMaximum =
+    (bondMaximum - bondCenter) *
+    horizontalScale;
+
+  const yMaximum =
+    displayedMaximumEnergy *
+    energyHeightFactor *
+    heightScale;
+
+  const origin = new THREE.Vector3(
+    axisMinimum,
+    0,
+    axisMinimum
+  );
+
+  const xLength =
+    axisMaximum -
+    axisMinimum +
+    0.55;
+
+  const zLength =
+    axisMaximum -
+    axisMinimum +
+    0.55;
+
+  const yLength =
+    yMaximum + 0.65;
+
+  const xColor = 0xff7043;
+  const yColor = 0x76ff03;
+  const zColor = 0x29b6f6;
+
+  const xArrow =
+    new THREE.ArrowHelper(
+      new THREE.Vector3(1, 0, 0),
+      origin,
+      xLength,
+      xColor,
+      0.28,
+      0.14
+    );
+
+  const yArrow =
+    new THREE.ArrowHelper(
+      new THREE.Vector3(0, 1, 0),
+      origin,
+      yLength,
+      yColor,
+      0.28,
+      0.14
+    );
+
+  const zArrow =
+    new THREE.ArrowHelper(
+      new THREE.Vector3(0, 0, 1),
+      origin,
+      zLength,
+      zColor,
+      0.28,
+      0.14
+    );
+
+  pesAxesGroup.add(
+    xArrow,
+    yArrow,
+    zArrow
+  );
+
+  const bondTicks = [
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0,
+    3.5
+  ];
+
+  /*
+    X 軸刻度：AB 鍵長。
+  */
+  bondTicks.forEach((bondLength) => {
+    const x =
+      (bondLength - bondCenter) *
+      horizontalScale;
+
+    pesAxesGroup.add(
+      createTickLine(
+        new THREE.Vector3(
+          x,
+          0,
+          axisMinimum - 0.09
+        ),
+        new THREE.Vector3(
+          x,
+          0,
+          axisMinimum + 0.09
+        ),
+        xColor
+      )
+    );
+
+    const label =
+      createAxisTextSprite(
+        bondLength.toFixed(1),
+        {
+          textColor: "#ffb6a5",
+          borderColor:
+            "rgba(255, 112, 67, 0.35)",
+          fontSize: 32,
+          scale: 0.31
+        }
+      );
+
+    label.position.set(
+      x,
+      -0.11,
+      axisMinimum - 0.30
+    );
+
+    pesAxesGroup.add(label);
+  });
+
+  /*
+    Z 軸刻度：BC 鍵長。
+  */
+  bondTicks.forEach((bondLength) => {
+    const z =
+      (bondLength - bondCenter) *
+      horizontalScale;
+
+    pesAxesGroup.add(
+      createTickLine(
+        new THREE.Vector3(
+          axisMinimum - 0.09,
+          0,
+          z
+        ),
+        new THREE.Vector3(
+          axisMinimum + 0.09,
+          0,
+          z
+        ),
+        zColor
+      )
+    );
+
+    const label =
+      createAxisTextSprite(
+        bondLength.toFixed(1),
+        {
+          textColor: "#a9e5ff",
+          borderColor:
+            "rgba(41, 182, 246, 0.35)",
+          fontSize: 32,
+          scale: 0.31
+        }
+      );
+
+    label.position.set(
+      axisMinimum - 0.31,
+      -0.11,
+      z
+    );
+
+    pesAxesGroup.add(label);
+  });
+
+  /*
+    Y 軸刻度：相對位能。
+  */
+  const energyTicks = [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ];
+
+  energyTicks.forEach((energyValue) => {
+    const y =
+      energyValue *
+      energyHeightFactor *
+      heightScale;
+
+    pesAxesGroup.add(
+      createTickLine(
+        new THREE.Vector3(
+          axisMinimum - 0.09,
+          y,
+          axisMinimum
+        ),
+        new THREE.Vector3(
+          axisMinimum + 0.09,
+          y,
+          axisMinimum
+        ),
+        yColor
+      )
+    );
+
+    const label =
+      createAxisTextSprite(
+        energyValue.toFixed(1),
+        {
+          textColor: "#d2ffb0",
+          borderColor:
+            "rgba(118, 255, 3, 0.32)",
+          fontSize: 32,
+          scale: 0.31
+        }
+      );
+
+    label.position.set(
+      axisMinimum - 0.38,
+      y,
+      axisMinimum - 0.04
+    );
+
+    pesAxesGroup.add(label);
+  });
+
+  /*
+    X 軸標題。
+  */
+  const xTitle =
+    createAxisTextSprite(
+      "x：AB 鍵長 R_AB (Å)",
+      {
+        textColor: "#ffb6a5",
+        borderColor:
+          "rgba(255, 112, 67, 0.45)",
+        fontSize: 36,
+        scale: 0.50
+      }
+    );
+
+  xTitle.position.set(
+    axisMaximum + 0.30,
+    0.08,
+    axisMinimum - 0.56
+  );
+
+  /*
+    Y 軸標題。
+  */
+  const yTitle =
+    createAxisTextSprite(
+      "y：相對位能",
+      {
+        textColor: "#d2ffb0",
+        borderColor:
+          "rgba(118, 255, 3, 0.42)",
+        fontSize: 36,
+        scale: 0.50
+      }
+    );
+
+  yTitle.position.set(
+    axisMinimum - 0.04,
+    yMaximum + 0.88,
+    axisMinimum
+  );
+
+  /*
+    Z 軸標題。
+  */
+  const zTitle =
+    createAxisTextSprite(
+      "z：BC 鍵長 R_BC (Å)",
+      {
+        textColor: "#a9e5ff",
+        borderColor:
+          "rgba(41, 182, 246, 0.45)",
+        fontSize: 36,
+        scale: 0.50
+      }
+    );
+
+  zTitle.position.set(
+    axisMinimum - 0.60,
+    0.08,
+    axisMaximum + 0.30
+  );
+
+  pesAxesGroup.add(
+    xTitle,
+    yTitle,
+    zTitle
+  );
+
+  const originLabel =
+    createAxisTextSprite(
+      "O",
+      {
+        fontSize: 34,
+        scale: 0.28
+      }
+    );
+
+  originLabel.position.set(
+    axisMinimum - 0.17,
+    0.13,
+    axisMinimum - 0.17
+  );
+
+  pesAxesGroup.add(originLabel);
+
+  pesScene.add(pesAxesGroup);
+}
 
 /* =========================================================
    建立 PES 表面
@@ -1579,7 +1910,8 @@ function createPotentialSurface() {
         energy - energyMinimum;
 
       const normalizedEnergy = clamp(
-        relativeEnergy / 6.8,
+        relativeEnergy /
+          displayedMaximumEnergy,
         0,
         1
       );
@@ -1768,7 +2100,7 @@ function createTrajectoryLines() {
 }
 
 /* =========================================================
-   目前系統狀態標記
+   目前狀態標記
 ========================================================= */
 
 function createCurrentStateMarker() {
@@ -1868,8 +2200,15 @@ const moleculeMainLight =
     3
   );
 
-moleculeMainLight.position.set(1, 6, 7);
-moleculeScene.add(moleculeMainLight);
+moleculeMainLight.position.set(
+  1,
+  6,
+  7
+);
+
+moleculeScene.add(
+  moleculeMainLight
+);
 
 const moleculeFillLight =
   new THREE.PointLight(
@@ -1878,11 +2217,18 @@ const moleculeFillLight =
     20
   );
 
-moleculeFillLight.position.set(-5, 2, 4);
-moleculeScene.add(moleculeFillLight);
+moleculeFillLight.position.set(
+  -5,
+  2,
+  4
+);
+
+moleculeScene.add(
+  moleculeFillLight
+);
 
 /* =========================================================
-   原子與化學鍵
+   原子及化學鍵
 ========================================================= */
 
 function createAtom(
@@ -1976,30 +2322,35 @@ function updateBond(
   endPosition,
   visibility
 ) {
-  const midpoint = startPosition
-    .clone()
-    .add(endPosition)
-    .multiplyScalar(0.5);
+  const midpoint =
+    startPosition
+      .clone()
+      .add(endPosition)
+      .multiplyScalar(0.5);
 
-  const direction = endPosition
-    .clone()
-    .sub(startPosition);
+  const direction =
+    endPosition
+      .clone()
+      .sub(startPosition);
 
-  const length = direction.length();
+  const length =
+    direction.length();
 
   bond.position.copy(midpoint);
-  bond.scale.set(1, length, 1);
+
+  bond.scale.set(
+    1,
+    length,
+    1
+  );
 
   bond.quaternion.setFromUnitVectors(
     new THREE.Vector3(0, 1, 0),
     direction.clone().normalize()
   );
 
-  bond.material.opacity = clamp(
-    visibility,
-    0,
-    1
-  );
+  bond.material.opacity =
+    clamp(visibility, 0, 1);
 
   bond.visible =
     visibility > 0.025;
@@ -2213,7 +2564,8 @@ function selectTrajectory(mode) {
   animationTime = 0;
   isPlaying = true;
 
-  playButton.textContent = "暫停";
+  playButton.textContent =
+    "暫停";
 
   trajectoryButtons.forEach(
     (button) => {
@@ -2279,7 +2631,8 @@ resetButton.addEventListener(
     animationTime = 0;
     isPlaying = true;
 
-    playButton.textContent = "暫停";
+    playButton.textContent =
+      "暫停";
   }
 );
 
@@ -2303,7 +2656,11 @@ heightSlider.addEventListener(
     heightValue.textContent =
       `${heightScale.toFixed(2)}×`;
 
+    /*
+      PES、軌跡與 Y 軸同步更新。
+    */
     createPotentialSurface();
+    createPESAxes();
     createTrajectoryLines();
   }
 );
@@ -2508,14 +2865,17 @@ function animate() {
 
 calculateEnergyRange();
 
-/*
-  搜尋網格路徑，接著將其簡化並轉為平滑曲線。
-*/
-
 findMinimumEnergyPath();
 
 createPotentialSurface();
+
+/*
+  建立 XYZ 軸、刻度值與軸標題。
+*/
+createPESAxes();
+
 createCurrentStateMarker();
 
 selectTrajectory("a");
+
 animate();
