@@ -2,14 +2,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 /* =========================================================
-   DOM 元件
+   DOM
 ========================================================= */
 
 const pesContainer = document.querySelector("#pesContainer");
-
-const moleculeContainer = document.querySelector(
-  "#moleculeContainer"
-);
+const moleculeContainer = document.querySelector("#moleculeContainer");
 
 const playButton = document.querySelector("#playButton");
 const resetButton = document.querySelector("#resetButton");
@@ -28,40 +25,32 @@ const autoRotateCheckbox = document.querySelector(
   "#autoRotateCheckbox"
 );
 
-const traceCheckbox = document.querySelector(
-  "#traceCheckbox"
-);
+const traceCheckbox = document.querySelector("#traceCheckbox");
 
 const modeDisplay = document.querySelector("#modeDisplay");
 const rabDisplay = document.querySelector("#rabDisplay");
 const rbcDisplay = document.querySelector("#rbcDisplay");
 const energyDisplay = document.querySelector("#energyDisplay");
 
+const progressValue = document.querySelector("#progressValue");
+const progressBar = document.querySelector("#progressBar");
+
 const abStatus = document.querySelector("#abStatus");
 const bcStatus = document.querySelector("#bcStatus");
 
-const reactionBadge = document.querySelector(
-  "#reactionBadge"
-);
-
+const reactionBadge = document.querySelector("#reactionBadge");
 const phaseLabel = document.querySelector("#phaseLabel");
 
 const trajectoryDescription = document.querySelector(
   "#trajectoryDescription"
 );
 
-const progressValue = document.querySelector(
-  "#progressValue"
-);
-
-const progressBar = document.querySelector("#progressBar");
-
 const trajectoryButtons = document.querySelectorAll(
   ".trajectory-button"
 );
 
 /* =========================================================
-   動畫狀態
+   狀態
 ========================================================= */
 
 let selectedMode = "a";
@@ -77,39 +66,15 @@ const trajectoryPointCount = 320;
 const clock = new THREE.Clock();
 
 /* =========================================================
-   PES 座標範圍
-========================================================= */
-
-const bondMinimum = 0.75;
-const bondMaximum = 3.8;
-
-const bondCenter =
-  (bondMinimum + bondMaximum) / 2;
-
-const horizontalScale = 2.5;
-
-let energyMinimum = Infinity;
-let energyMaximum = -Infinity;
-
-let surfaceMesh = null;
-let completeTrajectoryLine = null;
-let passedTrajectoryLine = null;
-let currentStateMarker = null;
-
-/* =========================================================
    數學工具
 ========================================================= */
 
 function clamp(value, minimum, maximum) {
-  return Math.min(
-    Math.max(value, minimum),
-    maximum
-  );
+  return Math.min(Math.max(value, minimum), maximum);
 }
 
 function smoothStep(value) {
   const t = clamp(value, 0, 1);
-
   return t * t * (3 - 2 * t);
 }
 
@@ -135,27 +100,30 @@ function gaussian(value, center, width) {
 }
 
 /* =========================================================
-   教學用定性 PES
-
-   位能面定義為：
+   修正後的定性 PES
 
    V = V(R_AB, R_BC)
 
-   R_AB：A 與 B 之間的距離
-   R_BC：B 與 C 之間的距離
-
    反應物通道：
-   R_AB 短、R_BC 長，對應 AB + C。
+   R_AB 短、R_BC 長。
 
    生成物通道：
-   R_AB 長、R_BC 短，對應 A + BC。
+   R_AB 長、R_BC 短。
 ========================================================= */
 
-/*
-  Morse 位能：
+const bondMinimum = 0.75;
+const bondMaximum = 3.80;
+const bondCenter = (bondMinimum + bondMaximum) / 2;
 
-  V(r) = D_e[1-exp(-a(r-r_e))]^2-D_e
-*/
+const horizontalScale = 2.5;
+
+let energyMinimum = Infinity;
+let energyMaximum = -Infinity;
+
+let surfaceMesh = null;
+let completeTrajectoryLine = null;
+let passedTrajectoryLine = null;
+let currentStateMarker = null;
 
 function morsePotential(
   distance,
@@ -164,20 +132,14 @@ function morsePotential(
   equilibriumDistance = 1.05
 ) {
   const exponentialTerm = Math.exp(
-    -alpha *
-    (distance - equilibriumDistance)
+    -alpha * (distance - equilibriumDistance)
   );
 
   return (
-    depth *
-    (1 - exponentialTerm) ** 2 -
+    depth * (1 - exponentialTerm) ** 2 -
     depth
   );
 }
-
-/*
-  兩原子距離過短時的排斥位能。
-*/
 
 function repulsivePotential(
   distance,
@@ -192,38 +154,23 @@ function repulsivePotential(
   );
 }
 
-/*
-  教學用定性位能面。
-
-  先建立兩個 diabatic 通道：
-
-  1. AB + C 反應物通道
-  2. A + BC 生成物通道
-
-  再使用二態耦合模型產生平滑的較低
-  adiabatic potential energy surface。
-*/
-
 function potentialEnergy(rAB, rBC) {
   /*
-    反應物通道：
-    AB 成鍵，C 尚未與 B 成鍵。
+    反應物 diabatic 通道：AB + C。
   */
   const reactantChannel =
     morsePotential(rAB) +
     repulsivePotential(rBC);
 
   /*
-    生成物通道：
-    BC 成鍵，A 已離開 B。
+    生成物 diabatic 通道：A + BC。
   */
   const productChannel =
     morsePotential(rBC) +
     repulsivePotential(rAB);
 
   /*
-    中央耦合區：
-    兩個鍵都處於部分形成的位置。
+    中央耦合區。
   */
   const coupling =
     0.72 *
@@ -234,7 +181,7 @@ function potentialEnergy(rAB, rBC) {
     reactantChannel - productChannel;
 
   /*
-    二態耦合矩陣的較低本徵值。
+    兩態耦合的較低絕熱表面。
   */
   const lowerAdiabaticSurface =
     0.5 *
@@ -248,7 +195,7 @@ function potentialEnergy(rAB, rBC) {
     );
 
   /*
-    在中央區域保留有限反應能障。
+    中央有限反應能障。
   */
   const transitionBarrier =
     0.88 *
@@ -256,13 +203,12 @@ function potentialEnergy(rAB, rBC) {
     gaussian(rBC, 1.68, 0.25);
 
   /*
-    防止 R_AB 與 R_BC 同時過短。
+    三體短程排斥。
   */
   const threeBodyRepulsion =
     2.15 *
     Math.exp(
-      -2.1 *
-      (rAB + rBC - 1.48)
+      -2.10 * (rAB + rBC - 1.48)
     );
 
   /*
@@ -285,7 +231,7 @@ function potentialEnergy(rAB, rBC) {
 }
 
 /* =========================================================
-   計算整個 PES 的能量範圍
+   能量範圍與高度
 ========================================================= */
 
 function calculateEnergyRange() {
@@ -294,11 +240,7 @@ function calculateEnergyRange() {
 
   const sampleCount = 90;
 
-  for (
-    let row = 0;
-    row < sampleCount;
-    row += 1
-  ) {
+  for (let row = 0; row < sampleCount; row += 1) {
     const rBC = mix(
       bondMinimum,
       bondMaximum,
@@ -316,10 +258,7 @@ function calculateEnergyRange() {
         column / (sampleCount - 1)
       );
 
-      const energy = potentialEnergy(
-        rAB,
-        rBC
-      );
+      const energy = potentialEnergy(rAB, rBC);
 
       energyMinimum = Math.min(
         energyMinimum,
@@ -334,17 +273,13 @@ function calculateEnergyRange() {
   }
 }
 
-/*
-  將相對位能轉換為 3D 高度。
-
-  保留線性的相對能量關係，只截斷極高的
-  排斥位能，避免高能量牆遮住反應谷。
-*/
-
 function energyToHeight(energy) {
   const relativeEnergy =
     energy - energyMinimum;
 
+  /*
+    保留線性相對能量，只截斷很高的排斥區。
+  */
   const clippedEnergy = Math.min(
     relativeEnergy,
     7.5
@@ -370,13 +305,10 @@ function coordinateToWorld(
     (rBC - bondCenter) *
     horizontalScale;
 
-  const energy = potentialEnergy(
-    rAB,
-    rBC
-  );
-
   const y =
-    energyToHeight(energy) +
+    energyToHeight(
+      potentialEnergy(rAB, rBC)
+    ) +
     extraHeight;
 
   return new THREE.Vector3(x, y, z);
@@ -394,21 +326,19 @@ const trajectoryDescriptions = {
     "振動反應：反應物通道主要呈現 AB 鍵振動；通過過渡區後，生成物通道主要呈現 BC 鍵振動。",
 
   c:
-    "非反應性碰撞：C 接近 AB 後被彈回，AB 只有小幅振動，沒有永久斷裂。",
+    "C 接近 AB 後被彈回。AB 只有小幅振動，沒有完全斷裂。",
 
   d:
-    "振動激發但未反應：碰撞能量轉移到 AB 振動，但系統最後仍返回 AB + C。"
+    "碰撞能量進入 AB 振動模式，但不足以使系統進入生成物通道。"
 };
 
 /* =========================================================
-   (a)、(b) 共用的反應路徑
+   修正後的 (a)、(b) 基礎反應路徑
 
-   路徑不是直線，而分成四個階段：
-
-   1. C 接近 B，主要縮短 R_BC。
-   2. 進入過渡區。
-   3. BC 成鍵、AB 開始斷裂。
-   4. A 遠離 BC，主要增加 R_AB。
+   1. C 接近 B：主要縮短 R_BC。
+   2. 進入過渡區：R_AB 開始增加。
+   3. BC 成鍵、AB 斷裂。
+   4. A 離開：主要增加 R_AB。
 ========================================================= */
 
 function reactiveBasePath(progress) {
@@ -416,7 +346,7 @@ function reactiveBasePath(progress) {
 
   const reactant = {
     rAB: 1.05,
-    rBC: 3.5
+    rBC: 3.50
   };
 
   const entrance = {
@@ -435,91 +365,81 @@ function reactiveBasePath(progress) {
   };
 
   const product = {
-    rAB: 3.5,
+    rAB: 3.50,
     rBC: 1.05
   };
 
   /*
-    第一階段：
-    C 先接近 B。
-
-    R_BC 明顯減少，
-    R_AB 只有很小的變化。
+    第一段：C 接近 B。
   */
-  if (t < 0.3) {
-    const localTime = smootherStep(
-      t / 0.3
-    );
+  if (t < 0.30) {
+    const local = smootherStep(t / 0.30);
 
     return {
       rAB: mix(
         reactant.rAB,
         entrance.rAB,
-        localTime
+        local
       ),
 
       rBC: mix(
         reactant.rBC,
         entrance.rBC,
-        localTime
+        local
       )
     };
   }
 
   /*
-    第二階段：
-    系統進入中央過渡區。
+    第二段：進入中央過渡區。
   */
   if (t < 0.55) {
-    const localTime = smootherStep(
-      (t - 0.3) / 0.25
+    const local = smootherStep(
+      (t - 0.30) / 0.25
     );
 
     return {
       rAB: mix(
         entrance.rAB,
         transition.rAB,
-        localTime
+        local
       ),
 
       rBC: mix(
         entrance.rBC,
         transition.rBC,
-        localTime
+        local
       )
     };
   }
 
   /*
-    第三階段：
-    BC 快速形成，AB 開始明顯伸長。
+    第三段：BC 快速形成、AB 繼續伸長。
   */
   if (t < 0.75) {
-    const localTime = smootherStep(
-      (t - 0.55) / 0.2
+    const local = smootherStep(
+      (t - 0.55) / 0.20
     );
 
     return {
       rAB: mix(
         transition.rAB,
         exit.rAB,
-        localTime
+        local
       ),
 
       rBC: mix(
         transition.rBC,
         exit.rBC,
-        localTime
+        local
       )
     };
   }
 
   /*
-    第四階段：
-    BC 已接近其平衡鍵長，
-    A 繼續遠離 B。
+    第四段：BC 已形成，A 遠離 B。
   */
-  const localTime = smootherStep(
+  const local = smootherStep(
     (t - 0.75) / 0.25
   );
 
@@ -527,19 +447,22 @@ function reactiveBasePath(progress) {
     rAB: mix(
       exit.rAB,
       product.rAB,
-      localTime
+      local
     ),
 
     rBC: mix(
       exit.rBC,
       product.rBC,
-      localTime
+      local
     )
   };
 }
 
 /* =========================================================
-   四種運動軌跡
+   四種軌跡
+
+   只有 (a)、(b) 使用修正後路徑。
+   (c)、(d) 保持原來的非反應行為。
 ========================================================= */
 
 function getTrajectory(mode, progress) {
@@ -547,8 +470,6 @@ function getTrajectory(mode, progress) {
 
   /*
     (a) 直接反應。
-
-    沿彎曲反應谷由 AB + C 前往 A + BC。
   */
   if (mode === "a") {
     return reactiveBasePath(t);
@@ -557,34 +478,25 @@ function getTrajectory(mode, progress) {
   /*
     (b) 振動反應。
 
-    反應物通道：
-    主要是 AB 鍵振動。
+    進入反應區以前：
+    主要沿 R_AB 方向振動。
 
-    生成物通道：
-    主要是 BC 鍵振動。
-
-    過渡區附近振幅降低。
+    通過過渡區以後：
+    主要沿 R_BC 方向振動。
   */
   if (mode === "b") {
     const base = reactiveBasePath(t);
 
-    /*
-      在反應物通道中為 1，
-      接近過渡區後逐漸降低為 0。
-    */
     const reactantWeight =
       1 -
       smootherStep(
         clamp(
-          (t - 0.27) / 0.2,
+          (t - 0.27) / 0.20,
           0,
           1
         )
       );
 
-    /*
-      通過過渡區後逐漸增加。
-    */
     const productWeight =
       smootherStep(
         clamp(
@@ -595,7 +507,7 @@ function getTrajectory(mode, progress) {
       );
 
     /*
-      避免動畫循環時出現振動位置突跳。
+      端點包絡，避免循環時跳動。
     */
     const startEnvelope =
       smootherStep(
@@ -614,18 +526,14 @@ function getTrajectory(mode, progress) {
     const endpointEnvelope =
       startEnvelope * endEnvelope;
 
-    /*
-      反應物端主要改變 R_AB。
-    */
     const incomingABVibration =
       0.145 *
       reactantWeight *
       endpointEnvelope *
-      Math.sin(14 * Math.PI * t);
+      Math.sin(
+        14 * Math.PI * t
+      );
 
-    /*
-      生成物端主要改變 R_BC。
-    */
     const outgoingBCVibration =
       0.145 *
       productWeight *
@@ -637,15 +545,13 @@ function getTrajectory(mode, progress) {
 
     return {
       rAB: clamp(
-        base.rAB +
-        incomingABVibration,
+        base.rAB + incomingABVibration,
         bondMinimum,
         bondMaximum
       ),
 
       rBC: clamp(
-        base.rBC +
-        outgoingBCVibration,
+        base.rBC + outgoingBCVibration,
         bondMinimum,
         bondMaximum
       )
@@ -653,52 +559,42 @@ function getTrajectory(mode, progress) {
   }
 
   /*
-    (c) 非反應性彈回。
-
-    C 接近 B 後離開；
-    AB 保持接近平衡鍵長。
+    (c) 維持原本非反應性彈回行為。
   */
   if (mode === "c") {
-    const collisionEnvelope =
+    const collision =
       Math.sin(Math.PI * t) ** 2;
-
-    const weakABVibration =
-      0.04 *
-      Math.sin(8 * Math.PI * t) *
-      Math.sin(Math.PI * t);
 
     return {
       rAB:
         1.05 +
-        weakABVibration,
+        0.055 *
+        Math.sin(6 * Math.PI * t) *
+        Math.sin(Math.PI * t),
 
       rBC:
-        3.5 -
-        1.42 *
-        collisionEnvelope
+        3.35 -
+        1.35 * collision
     };
   }
 
   /*
-    (d) 振動激發但未反應。
-
-    C 接近後離開；
-    碰撞後 AB 振動變強，但不永久斷裂。
+    (d) 維持原本振動但不反應的行為。
   */
-  const collisionEnvelope =
+  const collision =
     Math.sin(Math.PI * t) ** 2;
 
-  const vibrationActivation =
-    smootherStep(
+  const vibrationStart =
+    smoothStep(
       clamp(
-        (t - 0.3) / 0.18,
+        (t - 0.20) / 0.25,
         0,
         1
       )
     );
 
   const endEnvelope =
-    smootherStep(
+    smoothStep(
       clamp(
         (1 - t) / 0.05,
         0,
@@ -706,21 +602,21 @@ function getTrajectory(mode, progress) {
       )
     );
 
-  const abVibration =
-    0.21 *
-    vibrationActivation *
-    endEnvelope *
-    Math.sin(14 * Math.PI * t);
-
   return {
     rAB:
       1.05 +
-      abVibration,
+      0.27 *
+      vibrationStart *
+      endEnvelope *
+      Math.sin(12 * Math.PI * t) *
+      (
+        0.70 +
+        0.30 * collision
+      ),
 
     rBC:
-      3.5 -
-      1.5 *
-      collisionEnvelope
+      3.35 -
+      1.50 * collision
   };
 }
 
@@ -730,8 +626,7 @@ function getTrajectory(mode, progress) {
 
 const pesScene = new THREE.Scene();
 
-pesScene.background =
-  new THREE.Color(0x040a12);
+pesScene.background = new THREE.Color(0x040a12);
 
 pesScene.fog = new THREE.Fog(
   0x040a12,
@@ -739,13 +634,12 @@ pesScene.fog = new THREE.Fog(
   36
 );
 
-const pesCamera =
-  new THREE.PerspectiveCamera(
-    42,
-    1,
-    0.1,
-    100
-  );
+const pesCamera = new THREE.PerspectiveCamera(
+  42,
+  1,
+  0.1,
+  100
+);
 
 pesCamera.position.set(
   10.5,
@@ -753,17 +647,13 @@ pesCamera.position.set(
   12.5
 );
 
-const pesRenderer =
-  new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: false
-  });
+const pesRenderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: false
+});
 
 pesRenderer.setPixelRatio(
-  Math.min(
-    window.devicePixelRatio,
-    2
-  )
+  Math.min(window.devicePixelRatio, 2)
 );
 
 pesRenderer.outputColorSpace =
@@ -797,20 +687,18 @@ pesScene.add(
   )
 );
 
-const pesMainLight =
-  new THREE.DirectionalLight(
-    0xffffff,
-    2.6
-  );
+const pesMainLight = new THREE.DirectionalLight(
+  0xffffff,
+  2.6
+);
 
 pesMainLight.position.set(8, 14, 7);
 pesScene.add(pesMainLight);
 
-const pesFillLight =
-  new THREE.DirectionalLight(
-    0x557dff,
-    1.25
-  );
+const pesFillLight = new THREE.DirectionalLight(
+  0x557dff,
+  1.25
+);
 
 pesFillLight.position.set(-8, 5, -5);
 pesScene.add(pesFillLight);
@@ -828,8 +716,7 @@ grid.material.opacity = 0.5;
 
 pesScene.add(grid);
 
-const axesHelper =
-  new THREE.AxesHelper(5.1);
+const axesHelper = new THREE.AxesHelper(5.1);
 
 axesHelper.position.set(
   -4.5,
@@ -840,7 +727,7 @@ axesHelper.position.set(
 pesScene.add(axesHelper);
 
 /* =========================================================
-   建立 PES 網格
+   建立 PES 表面
 ========================================================= */
 
 function disposeSurface() {
@@ -865,14 +752,9 @@ function createPotentialSurface() {
   const colors = [];
   const indices = [];
 
-  const temporaryColor =
-    new THREE.Color();
+  const temporaryColor = new THREE.Color();
 
-  for (
-    let row = 0;
-    row < resolution;
-    row += 1
-  ) {
+  for (let row = 0; row < resolution; row += 1) {
     const rBC = mix(
       bondMinimum,
       bondMaximum,
@@ -890,10 +772,7 @@ function createPotentialSurface() {
         column / (resolution - 1)
       );
 
-      const energy = potentialEnergy(
-        rAB,
-        rBC
-      );
+      const energy = potentialEnergy(rAB, rBC);
 
       const point = coordinateToWorld(
         rAB,
@@ -910,7 +789,7 @@ function createPotentialSurface() {
         energy - energyMinimum;
 
       /*
-        顏色與高度使用相同的顯示上限。
+        顏色與高度使用相同的相對能量範圍。
       */
       const normalizedEnergy = clamp(
         relativeEnergy / 7.5,
@@ -918,22 +797,17 @@ function createPotentialSurface() {
         1
       );
 
-      /*
-        低能量：紫藍色
-        中能量：青綠色
-        高能量：黃色
-      */
       const hue =
         0.72 -
-        normalizedEnergy * 0.6;
+        normalizedEnergy * 0.60;
 
       const lightness =
         0.38 +
-        normalizedEnergy * 0.2;
+        normalizedEnergy * 0.20;
 
       temporaryColor.setHSL(
         hue,
-        0.8,
+        0.80,
         lightness
       );
 
@@ -967,8 +841,7 @@ function createPotentialSurface() {
     }
   }
 
-  const geometry =
-    new THREE.BufferGeometry();
+  const geometry = new THREE.BufferGeometry();
 
   geometry.setAttribute(
     "position",
@@ -989,17 +862,15 @@ function createPotentialSurface() {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
 
-  const material =
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.88,
-      roughness: 0.58,
-      metalness: 0.04,
-      wireframe:
-        wireframeCheckbox.checked
-    });
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.88,
+    roughness: 0.58,
+    metalness: 0.04,
+    wireframe: wireframeCheckbox.checked
+  });
 
   surfaceMesh = new THREE.Mesh(
     geometry,
@@ -1010,7 +881,7 @@ function createPotentialSurface() {
 }
 
 /* =========================================================
-   建立 PES 軌跡線
+   軌跡線
 ========================================================= */
 
 function disposeLine(line) {
@@ -1023,21 +894,17 @@ function disposeLine(line) {
   line.material.dispose();
 }
 
-function createLine(
-  points,
-  color,
-  opacity
-) {
+function createLine(points, color, opacity) {
   const geometry =
-    new THREE.BufferGeometry()
-      .setFromPoints(points);
+    new THREE.BufferGeometry().setFromPoints(
+      points
+    );
 
-  const material =
-    new THREE.LineBasicMaterial({
-      color,
-      transparent: true,
-      opacity
-    });
+  const material = new THREE.LineBasicMaterial({
+    color,
+    transparent: true,
+    opacity
+  });
 
   return new THREE.Line(
     geometry,
@@ -1057,8 +924,7 @@ function createTrajectoryLines() {
     index += 1
   ) {
     const progress =
-      index /
-      (trajectoryPointCount - 1);
+      index / (trajectoryPointCount - 1);
 
     const state = getTrajectory(
       selectedMode,
@@ -1074,20 +940,12 @@ function createTrajectoryLines() {
     );
   }
 
-  /*
-    黃色：完整軌跡。
-  */
   completeTrajectoryLine = createLine(
     points,
     0xffd45a,
-    traceCheckbox.checked
-      ? 0.52
-      : 0
+    traceCheckbox.checked ? 0.52 : 0
   );
 
-  /*
-    白色：已通過軌跡。
-  */
   passedTrajectoryLine = createLine(
     points,
     0xffffff,
@@ -1108,46 +966,38 @@ function createTrajectoryLines() {
 ========================================================= */
 
 function createCurrentStateMarker() {
-  const geometry =
-    new THREE.SphereGeometry(
-      0.13,
-      24,
-      24
-    );
+  const geometry = new THREE.SphereGeometry(
+    0.13,
+    24,
+    24
+  );
 
-  const material =
-    new THREE.MeshStandardMaterial({
-      color: 0xff405f,
-      emissive: 0xff173e,
-      emissiveIntensity: 2.4
-    });
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xff405f,
+    emissive: 0xff173e,
+    emissiveIntensity: 2.4
+  });
 
-  currentStateMarker =
-    new THREE.Mesh(
-      geometry,
-      material
-    );
+  currentStateMarker = new THREE.Mesh(
+    geometry,
+    material
+  );
 
-  const markerLight =
-    new THREE.PointLight(
-      0xff3358,
-      2.4,
-      3.5
-    );
+  const markerLight = new THREE.PointLight(
+    0xff3358,
+    2.4,
+    3.5
+  );
 
   currentStateMarker.add(markerLight);
-
   pesScene.add(currentStateMarker);
 }
 
 /* =========================================================
    分子動畫場景
-
-   以下保持原本的顯示方式。
 ========================================================= */
 
-const moleculeScene =
-  new THREE.Scene();
+const moleculeScene = new THREE.Scene();
 
 moleculeScene.background =
   new THREE.Color(0x050d16);
@@ -1175,10 +1025,7 @@ const moleculeRenderer =
   });
 
 moleculeRenderer.setPixelRatio(
-  Math.min(
-    window.devicePixelRatio,
-    2
-  )
+  Math.min(window.devicePixelRatio, 2)
 );
 
 moleculeRenderer.outputColorSpace =
@@ -1216,7 +1063,7 @@ moleculeFillLight.position.set(-5, 2, 4);
 moleculeScene.add(moleculeFillLight);
 
 /* =========================================================
-   建立原子
+   原子與鍵
 ========================================================= */
 
 function createAtom(
@@ -1224,21 +1071,19 @@ function createAtom(
   color,
   emissive
 ) {
-  const geometry =
-    new THREE.SphereGeometry(
-      radius,
-      40,
-      40
-    );
+  const geometry = new THREE.SphereGeometry(
+    radius,
+    40,
+    40
+  );
 
-  const material =
-    new THREE.MeshStandardMaterial({
-      color,
-      emissive,
-      emissiveIntensity: 0.35,
-      roughness: 0.28,
-      metalness: 0.07
-    });
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    emissive,
+    emissiveIntensity: 0.35,
+    roughness: 0.28,
+    metalness: 0.07
+  });
 
   return new THREE.Mesh(
     geometry,
@@ -1259,7 +1104,7 @@ const atomB = createAtom(
 );
 
 const atomC = createAtom(
-  0.5,
+  0.50,
   0x43b8ff,
   0x052d52
 );
@@ -1269,10 +1114,6 @@ moleculeScene.add(
   atomB,
   atomC
 );
-
-/* =========================================================
-   建立化學鍵
-========================================================= */
 
 function createBond(color) {
   const geometry =
@@ -1291,11 +1132,10 @@ function createBond(color) {
       roughness: 0.3
     });
 
-  const bond =
-    new THREE.Mesh(
-      geometry,
-      material
-    );
+  const bond = new THREE.Mesh(
+    geometry,
+    material
+  );
 
   moleculeScene.add(bond);
 
@@ -1323,12 +1163,7 @@ function updateBond(
   const length = direction.length();
 
   bond.position.copy(midpoint);
-
-  bond.scale.set(
-    1,
-    length,
-    1
-  );
+  bond.scale.set(1, length, 1);
 
   bond.quaternion.setFromUnitVectors(
     new THREE.Vector3(0, 1, 0),
@@ -1341,13 +1176,8 @@ function updateBond(
     1
   );
 
-  bond.visible =
-    visibility > 0.025;
+  bond.visible = visibility > 0.025;
 }
-
-/* =========================================================
-   更新分子動畫
-========================================================= */
 
 function updateMolecule(
   rAB,
@@ -1391,13 +1221,13 @@ function updateMolecule(
   const abVisibility =
     1 -
     smoothStep(
-      (rAB - 1.6) / 0.7
+      (rAB - 1.60) / 0.70
     );
 
   const bcVisibility =
     1 -
     smoothStep(
-      (rBC - 1.6) / 0.7
+      (rBC - 1.60) / 0.70
     );
 
   updateBond(
@@ -1416,58 +1246,31 @@ function updateMolecule(
 }
 
 /* =========================================================
-   鍵結狀態
+   資料顯示
 ========================================================= */
 
-function setBondStatus(
-  element,
-  distance
-) {
+function setBondStatus(element, distance) {
   element.className = "";
 
   if (distance < 1.45) {
     element.textContent = "已形成";
-
-    element.classList.add(
-      "bond-formed"
-    );
-
+    element.classList.add("bond-formed");
     return;
   }
 
   if (distance < 2.15) {
-    element.textContent =
-      "拉伸／形成中";
-
-    element.classList.add(
-      "bond-stretched"
-    );
-
+    element.textContent = "拉伸／形成中";
+    element.classList.add("bond-stretched");
     return;
   }
 
-  element.textContent =
-    "未形成／已斷裂";
-
-  element.classList.add(
-    "bond-broken"
-  );
+  element.textContent = "未形成／已斷裂";
+  element.classList.add("bond-broken");
 }
 
-/* =========================================================
-   反應階段
-========================================================= */
-
-function getPhaseText(
-  mode,
-  progress
-) {
-  const reactive =
-    mode === "a" ||
-    mode === "b";
-
-  if (reactive) {
-    if (progress < 0.3) {
+function getPhaseText(mode, progress) {
+  if (mode === "a" || mode === "b") {
+    if (progress < 0.30) {
       return mode === "b"
         ? "AB 振動，C 接近 B"
         : "C 接近 B";
@@ -1483,10 +1286,10 @@ function getPhaseText(
 
     return mode === "b"
       ? "BC 振動，A 離開"
-      : "A + BC 分離";
+      : "生成物分離";
   }
 
-  if (progress < 0.3) {
+  if (progress < 0.30) {
     return "C 接近 AB";
   }
 
@@ -1498,12 +1301,8 @@ function getPhaseText(
 
   return mode === "d"
     ? "AB 振動，C 離開"
-    : "返回 AB + C";
+    : "返回反應物通道";
 }
-
-/* =========================================================
-   更新資料卡
-========================================================= */
 
 function updateDataDisplay(
   state,
@@ -1526,9 +1325,6 @@ function updateDataDisplay(
   rbcDisplay.textContent =
     `${state.rBC.toFixed(2)} Å`;
 
-  /*
-    顯示相對於 PES 最低點的模型位能。
-  */
   energyDisplay.textContent =
     relativeEnergy.toFixed(3);
 
@@ -1556,7 +1352,7 @@ function updateDataDisplay(
 }
 
 /* =========================================================
-   軌跡選擇
+   軌跡切換
 ========================================================= */
 
 function selectTrajectory(mode) {
@@ -1566,18 +1362,15 @@ function selectTrajectory(mode) {
 
   playButton.textContent = "暫停";
 
-  trajectoryButtons.forEach(
-    (button) => {
-      button.classList.toggle(
-        "active",
-        button.dataset.mode === mode
-      );
-    }
-  );
+  trajectoryButtons.forEach((button) => {
+    button.classList.toggle(
+      "active",
+      button.dataset.mode === mode
+    );
+  });
 
   const reactive =
-    mode === "a" ||
-    mode === "b";
+    mode === "a" || mode === "b";
 
   reactionBadge.textContent =
     reactive
@@ -1599,67 +1392,46 @@ function selectTrajectory(mode) {
    控制事件
 ========================================================= */
 
-trajectoryButtons.forEach(
-  (button) => {
-    button.addEventListener(
-      "click",
-      () => {
-        selectTrajectory(
-          button.dataset.mode
-        );
-      }
-    );
-  }
-);
+trajectoryButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    selectTrajectory(button.dataset.mode);
+  });
+});
 
-playButton.addEventListener(
-  "click",
-  () => {
-    isPlaying = !isPlaying;
+playButton.addEventListener("click", () => {
+  isPlaying = !isPlaying;
 
-    playButton.textContent =
-      isPlaying
-        ? "暫停"
-        : "播放";
-  }
-);
+  playButton.textContent =
+    isPlaying ? "暫停" : "播放";
+});
 
-resetButton.addEventListener(
-  "click",
-  () => {
-    animationTime = 0;
-    isPlaying = true;
+resetButton.addEventListener("click", () => {
+  animationTime = 0;
+  isPlaying = true;
 
-    playButton.textContent = "暫停";
-  }
-);
+  playButton.textContent = "暫停";
+});
 
-speedSlider.addEventListener(
-  "input",
-  () => {
-    animationSpeed = Number(
-      speedSlider.value
-    );
+speedSlider.addEventListener("input", () => {
+  animationSpeed = Number(
+    speedSlider.value
+  );
 
-    speedValue.textContent =
-      `${animationSpeed.toFixed(2)}×`;
-  }
-);
+  speedValue.textContent =
+    `${animationSpeed.toFixed(2)}×`;
+});
 
-heightSlider.addEventListener(
-  "input",
-  () => {
-    heightScale = Number(
-      heightSlider.value
-    );
+heightSlider.addEventListener("input", () => {
+  heightScale = Number(
+    heightSlider.value
+  );
 
-    heightValue.textContent =
-      `${heightScale.toFixed(2)}×`;
+  heightValue.textContent =
+    `${heightScale.toFixed(2)}×`;
 
-    createPotentialSurface();
-    createTrajectoryLines();
-  }
-);
+  createPotentialSurface();
+  createTrajectoryLines();
+});
 
 wireframeCheckbox.addEventListener(
   "change",
@@ -1668,8 +1440,7 @@ wireframeCheckbox.addEventListener(
       surfaceMesh.material.wireframe =
         wireframeCheckbox.checked;
 
-      surfaceMesh.material.needsUpdate =
-        true;
+      surfaceMesh.material.needsUpdate = true;
     }
   }
 );
@@ -1688,18 +1459,14 @@ traceCheckbox.addEventListener(
   "change",
   () => {
     if (completeTrajectoryLine) {
-      completeTrajectoryLine
-        .material
-        .opacity =
-          traceCheckbox.checked
-            ? 0.52
-            : 0;
+      completeTrajectoryLine.material.opacity =
+        traceCheckbox.checked ? 0.52 : 0;
     }
   }
 );
 
 /* =========================================================
-   自適應畫布
+   畫布尺寸
 ========================================================= */
 
 function resizeRenderer(
@@ -1720,13 +1487,11 @@ function resizeRenderer(
   const pixelRatio =
     renderer.getPixelRatio();
 
-  const targetWidth = Math.floor(
-    width * pixelRatio
-  );
+  const targetWidth =
+    Math.floor(width * pixelRatio);
 
-  const targetHeight = Math.floor(
-    height * pixelRatio
-  );
+  const targetHeight =
+    Math.floor(height * pixelRatio);
 
   const canvas = renderer.domElement;
 
@@ -1740,15 +1505,13 @@ function resizeRenderer(
       false
     );
 
-    camera.aspect =
-      width / height;
-
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
 }
 
 /* =========================================================
-   主動畫迴圈
+   動畫迴圈
 ========================================================= */
 
 function animate() {
@@ -1759,8 +1522,7 @@ function animate() {
 
   if (isPlaying) {
     animationTime +=
-      deltaTime *
-      animationSpeed;
+      deltaTime * animationSpeed;
   }
 
   const progress =
@@ -1775,9 +1537,6 @@ function animate() {
     progress
   );
 
-  /*
-    更新 PES 上的目前狀態點。
-  */
   currentStateMarker.position.copy(
     coordinateToWorld(
       state.rAB,
@@ -1790,17 +1549,13 @@ function animate() {
     1 +
     0.16 *
     Math.sin(
-      performance.now() *
-      0.006
+      performance.now() * 0.006
     );
 
   currentStateMarker.scale.setScalar(
     pulse
   );
 
-  /*
-    顯示已走過的白色軌跡。
-  */
   const passedPointCount = Math.max(
     1,
     Math.floor(
@@ -1810,12 +1565,10 @@ function animate() {
   );
 
   if (passedTrajectoryLine) {
-    passedTrajectoryLine
-      .geometry
-      .setDrawRange(
-        0,
-        passedPointCount
-      );
+    passedTrajectoryLine.geometry.setDrawRange(
+      0,
+      passedPointCount
+    );
   }
 
   updateMolecule(
