@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 /* =========================================================
-   DOM
+   DOM 元件
 ========================================================= */
 
 const pesContainer = document.querySelector("#pesContainer");
@@ -79,7 +79,6 @@ function mix(start, end, fraction) {
 
 function smoothStep(value) {
   const t = clamp(value, 0, 1);
-
   return t * t * (3 - 2 * t);
 }
 
@@ -91,14 +90,6 @@ function smootherStep(value) {
     t *
     t *
     (t * (t * 6 - 15) + 10)
-  );
-}
-
-function gaussian(value, center, width) {
-  const difference = value - center;
-
-  return Math.exp(
-    -(difference * difference) / width
   );
 }
 
@@ -122,7 +113,7 @@ function gaussian2D(
 }
 
 /* =========================================================
-   PES 座標
+   PES 座標設定
 ========================================================= */
 
 const bondMinimum = 0.75;
@@ -150,23 +141,19 @@ let passedTrajectoryLine = null;
 let currentStateMarker = null;
 
 /*
-  自動搜尋得到的最低能量路徑。
+  網格搜尋得到的路徑。
 */
 
 let minimumEnergyPath = [];
-let minimumEnergyPathLengths = [];
-let minimumEnergyPathTotalLength = 0;
+
+/*
+  經過簡化與平滑後，動畫真正使用的曲線。
+*/
+
+let minimumEnergyCurve = null;
 
 /* =========================================================
    教學用定性 PES
-
-   V = V(R_AB, R_BC)
-
-   反應物：
-   R_AB 短、R_BC 長。
-
-   生成物：
-   R_AB 長、R_BC 短。
 ========================================================= */
 
 function morsePotential(
@@ -198,6 +185,10 @@ function repulsivePotential(
   );
 }
 
+/*
+  平滑取兩個能量通道中較低的一個。
+*/
+
 function softMinimum(
   firstValue,
   secondValue,
@@ -224,18 +215,22 @@ function softMinimum(
   );
 }
 
-function potentialEnergy(rAB, rBC) {
-  /*
-    AB + C 反應物通道。
-  */
+/*
+  教學用定性 PES：
 
+  V = V(R_AB, R_BC)
+
+  R_AB 短、R_BC 長：
+  AB + C。
+
+  R_AB 長、R_BC 短：
+  A + BC。
+*/
+
+function potentialEnergy(rAB, rBC) {
   const reactantChannel =
     morsePotential(rAB) +
     repulsivePotential(rBC);
-
-  /*
-    A + BC 生成物通道。
-  */
 
   const productChannel =
     morsePotential(rBC) +
@@ -263,7 +258,7 @@ function potentialEnergy(rAB, rBC) {
     );
 
   /*
-    反應物側的狹長谷地。
+    反應物側狹長谷。
   */
 
   const reactantValley =
@@ -278,7 +273,7 @@ function potentialEnergy(rAB, rBC) {
     );
 
   /*
-    生成物側的狹長谷地。
+    生成物側狹長谷。
   */
 
   const productValley =
@@ -293,7 +288,7 @@ function potentialEnergy(rAB, rBC) {
     );
 
   /*
-    讓兩條谷地在中央區域平順轉彎。
+    中央轉彎區的谷地。
   */
 
   const cornerValleyOne =
@@ -319,17 +314,18 @@ function potentialEnergy(rAB, rBC) {
     );
 
   /*
-    R_AB 與 R_BC 同時過短時的三體排斥。
+    兩個鍵長同時過短時的三體排斥。
   */
 
   const threeBodyRepulsion =
     2.60 *
     Math.exp(
-      -2.25 * (rAB + rBC - 1.46)
+      -2.25 *
+      (rAB + rBC - 1.46)
     );
 
   /*
-    兩個鍵都很長的完全解離區稍微升高。
+    兩個鍵長都很長時稍微提高能量。
   */
 
   const dissociationLift =
@@ -363,7 +359,11 @@ function calculateEnergyRange() {
 
   const sampleCount = 110;
 
-  for (let row = 0; row < sampleCount; row += 1) {
+  for (
+    let row = 0;
+    row < sampleCount;
+    row += 1
+  ) {
     const rBC = mix(
       bondMinimum,
       bondMaximum,
@@ -381,7 +381,10 @@ function calculateEnergyRange() {
         column / (sampleCount - 1)
       );
 
-      const energy = potentialEnergy(rAB, rBC);
+      const energy = potentialEnergy(
+        rAB,
+        rBC
+      );
 
       energyMinimum = Math.min(
         energyMinimum,
@@ -399,6 +402,10 @@ function calculateEnergyRange() {
 function energyToHeight(energy) {
   const relativeEnergy =
     energy - energyMinimum;
+
+  /*
+    截斷極高排斥區，避免高能量牆遮住谷底。
+  */
 
   const clippedEnergy = Math.min(
     relativeEnergy,
@@ -435,9 +442,7 @@ function coordinateToWorld(
 }
 
 /* =========================================================
-   優先佇列
-
-   用於最低能量路徑搜尋。
+   最小優先佇列
 ========================================================= */
 
 class MinimumPriorityQueue {
@@ -452,12 +457,12 @@ class MinimumPriorityQueue {
   push(item) {
     this.items.push(item);
 
-    let index = this.items.length - 1;
+    let index =
+      this.items.length - 1;
 
     while (index > 0) {
-      const parentIndex = Math.floor(
-        (index - 1) / 2
-      );
+      const parentIndex =
+        Math.floor((index - 1) / 2);
 
       if (
         this.items[parentIndex].priority <=
@@ -483,8 +488,11 @@ class MinimumPriorityQueue {
       return null;
     }
 
-    const minimumItem = this.items[0];
-    const lastItem = this.items.pop();
+    const minimumItem =
+      this.items[0];
+
+    const lastItem =
+      this.items.pop();
 
     if (this.items.length > 0) {
       this.items[0] = lastItem;
@@ -492,13 +500,17 @@ class MinimumPriorityQueue {
       let index = 0;
 
       while (true) {
-        const leftIndex = index * 2 + 1;
-        const rightIndex = index * 2 + 2;
+        const leftIndex =
+          index * 2 + 1;
+
+        const rightIndex =
+          index * 2 + 2;
 
         let smallestIndex = index;
 
         if (
-          leftIndex < this.items.length &&
+          leftIndex <
+            this.items.length &&
           this.items[leftIndex].priority <
             this.items[smallestIndex].priority
         ) {
@@ -506,7 +518,8 @@ class MinimumPriorityQueue {
         }
 
         if (
-          rightIndex < this.items.length &&
+          rightIndex <
+            this.items.length &&
           this.items[rightIndex].priority <
             this.items[smallestIndex].priority
         ) {
@@ -534,16 +547,7 @@ class MinimumPriorityQueue {
 }
 
 /* =========================================================
-   PES 最低能量路徑搜尋
-
-   不是直接連接兩端，而是在 PES 網格中搜尋。
-
-   路徑成本包含：
-
-   1. 當地相對位能。
-   2. 上坡幅度。
-   3. 路徑長度。
-   4. 避免走入完全解離區的懲罰。
+   搜尋 PES 最低成本反應路徑
 ========================================================= */
 
 function findMinimumEnergyPath() {
@@ -554,30 +558,37 @@ function findMinimumEnergyPath() {
     (bondMaximum - bondMinimum) /
     (gridSize - 1);
 
-  const energies = new Float64Array(nodeCount);
-  const costs = new Float64Array(nodeCount);
-  const previous = new Int32Array(nodeCount);
-  const visited = new Uint8Array(nodeCount);
+  const energies =
+    new Float64Array(nodeCount);
+
+  const costs =
+    new Float64Array(nodeCount);
+
+  const previous =
+    new Int32Array(nodeCount);
+
+  const visited =
+    new Uint8Array(nodeCount);
 
   costs.fill(Infinity);
   previous.fill(-1);
 
-  function indexFromCoordinates(column, row) {
+  function indexFromGrid(column, row) {
     return row * gridSize + column;
   }
 
-  function coordinatesFromIndex(index) {
+  function gridFromIndex(index) {
     return {
       column: index % gridSize,
       row: Math.floor(index / gridSize)
     };
   }
 
-  function bondFromColumn(column) {
+  function rABFromColumn(column) {
     return bondMinimum + column * gridStep;
   }
 
-  function bondFromRow(row) {
+  function rBCFromRow(row) {
     return bondMinimum + row * gridStep;
   }
 
@@ -593,56 +604,66 @@ function findMinimumEnergyPath() {
   }
 
   /*
-    建立網格能量。
+    預先計算所有網格能量。
   */
 
-  for (let row = 0; row < gridSize; row += 1) {
-    const rBC = bondFromRow(row);
+  for (
+    let row = 0;
+    row < gridSize;
+    row += 1
+  ) {
+    const rBC = rBCFromRow(row);
 
     for (
       let column = 0;
       column < gridSize;
       column += 1
     ) {
-      const rAB = bondFromColumn(column);
+      const rAB =
+        rABFromColumn(column);
 
-      const index = indexFromCoordinates(
-        column,
-        row
-      );
+      const index =
+        indexFromGrid(column, row);
 
       energies[index] =
         potentialEnergy(rAB, rBC);
     }
   }
 
-  const startColumn = closestGridCoordinate(
-    REACTANT_POINT.rAB
-  );
+  const startColumn =
+    closestGridCoordinate(
+      REACTANT_POINT.rAB
+    );
 
-  const startRow = closestGridCoordinate(
-    REACTANT_POINT.rBC
-  );
+  const startRow =
+    closestGridCoordinate(
+      REACTANT_POINT.rBC
+    );
 
-  const endColumn = closestGridCoordinate(
-    PRODUCT_POINT.rAB
-  );
+  const endColumn =
+    closestGridCoordinate(
+      PRODUCT_POINT.rAB
+    );
 
-  const endRow = closestGridCoordinate(
-    PRODUCT_POINT.rBC
-  );
+  const endRow =
+    closestGridCoordinate(
+      PRODUCT_POINT.rBC
+    );
 
-  const startIndex = indexFromCoordinates(
-    startColumn,
-    startRow
-  );
+  const startIndex =
+    indexFromGrid(
+      startColumn,
+      startRow
+    );
 
-  const endIndex = indexFromCoordinates(
-    endColumn,
-    endRow
-  );
+  const endIndex =
+    indexFromGrid(
+      endColumn,
+      endRow
+    );
 
-  const queue = new MinimumPriorityQueue();
+  const queue =
+    new MinimumPriorityQueue();
 
   costs[startIndex] = 0;
 
@@ -669,7 +690,8 @@ function findMinimumEnergyPath() {
       break;
     }
 
-    const currentIndex = current.index;
+    const currentIndex =
+      current.index;
 
     if (visited[currentIndex]) {
       continue;
@@ -682,15 +704,17 @@ function findMinimumEnergyPath() {
     }
 
     const currentGrid =
-      coordinatesFromIndex(currentIndex);
+      gridFromIndex(currentIndex);
 
     const currentEnergy =
       energies[currentIndex];
 
-    for (const [
-      columnOffset,
-      rowOffset
-    ] of neighbourOffsets) {
+    for (
+      const [
+        columnOffset,
+        rowOffset
+      ] of neighbourOffsets
+    ) {
       const nextColumn =
         currentGrid.column +
         columnOffset;
@@ -709,7 +733,7 @@ function findMinimumEnergyPath() {
       }
 
       const nextIndex =
-        indexFromCoordinates(
+        indexFromGrid(
           nextColumn,
           nextRow
         );
@@ -721,54 +745,63 @@ function findMinimumEnergyPath() {
       const nextEnergy =
         energies[nextIndex];
 
-      const relativeEnergy = Math.max(
-        0,
-        nextEnergy - energyMinimum
-      );
+      const relativeEnergy =
+        Math.max(
+          0,
+          nextEnergy -
+          energyMinimum
+        );
 
-      const uphillEnergy = Math.max(
-        0,
-        nextEnergy - currentEnergy
-      );
+      const uphillEnergy =
+        Math.max(
+          0,
+          nextEnergy -
+          currentEnergy
+        );
 
       const rAB =
-        bondFromColumn(nextColumn);
+        rABFromColumn(nextColumn);
 
       const rBC =
-        bondFromRow(nextRow);
+        rBCFromRow(nextRow);
+
+      const diagonalStep =
+        columnOffset !== 0 &&
+        rowOffset !== 0;
 
       const stepDistance =
-        columnOffset !== 0 &&
-        rowOffset !== 0
+        diagonalStep
           ? Math.SQRT2
           : 1;
 
       /*
-        能量成本使用指數形式，因此紫色低谷
-        遠比青色或綠色高能區便宜。
+        低能量位置成本低，高能量位置成本高。
       */
 
       const energyCost =
         Math.exp(
           1.55 *
-          Math.min(relativeEnergy, 5.0)
+          Math.min(
+            relativeEnergy,
+            5
+          )
         );
 
       /*
-        額外懲罰突然上坡。
+        對突然上坡增加額外成本。
       */
 
       const uphillCost =
-        10.0 *
+        10 *
         uphillEnergy *
         uphillEnergy;
 
       /*
-        避免繞到兩鍵都很長的右上區。
+        避免進入兩個鍵都很長的解離區。
       */
 
       const dissociationPenalty =
-        8.0 *
+        8 *
         smoothStep(
           (rAB - 2.25) / 0.80
         ) *
@@ -789,9 +822,15 @@ function findMinimumEnergyPath() {
         costs[currentIndex] +
         movementCost;
 
-      if (candidateCost < costs[nextIndex]) {
-        costs[nextIndex] = candidateCost;
-        previous[nextIndex] = currentIndex;
+      if (
+        candidateCost <
+        costs[nextIndex]
+      ) {
+        costs[nextIndex] =
+          candidateCost;
+
+        previous[nextIndex] =
+          currentIndex;
 
         queue.push({
           index: nextIndex,
@@ -802,7 +841,7 @@ function findMinimumEnergyPath() {
   }
 
   /*
-    回溯完整路徑。
+    由生成物回溯至反應物。
   */
 
   const rawPath = [];
@@ -814,16 +853,16 @@ function findMinimumEnergyPath() {
     currentIndex !== -1 &&
     safetyCounter < nodeCount
   ) {
-    const gridCoordinate =
-      coordinatesFromIndex(currentIndex);
+    const gridPosition =
+      gridFromIndex(currentIndex);
 
     rawPath.push({
-      rAB: bondFromColumn(
-        gridCoordinate.column
+      rAB: rABFromColumn(
+        gridPosition.column
       ),
 
-      rBC: bondFromRow(
-        gridCoordinate.row
+      rBC: rBCFromRow(
+        gridPosition.row
       )
     });
 
@@ -831,308 +870,304 @@ function findMinimumEnergyPath() {
       break;
     }
 
-    currentIndex = previous[currentIndex];
+    currentIndex =
+      previous[currentIndex];
+
     safetyCounter += 1;
   }
 
   rawPath.reverse();
 
-  if (rawPath.length < 2) {
-    console.error(
-      "最低能量路徑搜尋失敗，使用備用路徑。"
-    );
+  /*
+    搜尋失敗時使用備用低谷路徑。
+  */
 
+  if (rawPath.length < 2) {
     minimumEnergyPath = [
       { ...REACTANT_POINT },
-      { rAB: 1.08, rBC: 2.20 },
-      { rAB: 1.25, rBC: 1.70 },
-      { rAB: 1.55, rBC: 1.45 },
-      { rAB: 1.85, rBC: 1.18 },
-      { rAB: 2.25, rBC: 1.08 },
+      { rAB: 1.07, rBC: 2.75 },
+      { rAB: 1.10, rBC: 2.15 },
+      { rAB: 1.24, rBC: 1.73 },
+      { rAB: 1.52, rBC: 1.47 },
+      { rAB: 1.78, rBC: 1.22 },
+      { rAB: 2.18, rBC: 1.10 },
+      { rAB: 2.75, rBC: 1.07 },
       { ...PRODUCT_POINT }
     ];
 
-    buildPathLengthTable();
+    buildMinimumEnergyCurve();
 
     return;
   }
 
-  /*
-    平滑路徑。
+  minimumEnergyPath = rawPath;
 
-    每一點先取鄰近平均，再在小範圍內搜尋
-    能量更低的位置，防止平滑後離開谷底。
-  */
+  buildMinimumEnergyCurve();
+}
 
-  let smoothedPath = rawPath.map(
+/* =========================================================
+   簡化網格路徑
+
+   移除大量彼此距離很近的網格節點，
+   避免產生高頻、細碎抖動。
+========================================================= */
+
+function simplifyMinimumEnergyPath(
+  path,
+  minimumSpacing = 0.11
+) {
+  if (path.length <= 2) {
+    return path.map(
+      (point) => ({ ...point })
+    );
+  }
+
+  const simplifiedPath = [
+    { ...path[0] }
+  ];
+
+  let lastAcceptedPoint = path[0];
+
+  for (
+    let index = 1;
+    index < path.length - 1;
+    index += 1
+  ) {
+    const point = path[index];
+
+    const distance = Math.hypot(
+      point.rAB -
+        lastAcceptedPoint.rAB,
+
+      point.rBC -
+        lastAcceptedPoint.rBC
+    );
+
+    if (distance >= minimumSpacing) {
+      simplifiedPath.push({
+        ...point
+      });
+
+      lastAcceptedPoint = point;
+    }
+  }
+
+  simplifiedPath.push({
+    ...path[path.length - 1]
+  });
+
+  return simplifiedPath;
+}
+
+/* =========================================================
+   對簡化路徑再做平滑平均
+========================================================= */
+
+function smoothMinimumEnergyPath(
+  path,
+  iterations = 3
+) {
+  if (path.length <= 3) {
+    return path.map(
+      (point) => ({ ...point })
+    );
+  }
+
+  let smoothed = path.map(
     (point) => ({ ...point })
   );
 
-  for (let iteration = 0; iteration < 4; iteration += 1) {
-    const nextPath = smoothedPath.map(
+  for (
+    let iteration = 0;
+    iteration < iterations;
+    iteration += 1
+  ) {
+    const next = smoothed.map(
       (point) => ({ ...point })
     );
 
     for (
-      let index = 2;
-      index < smoothedPath.length - 2;
+      let index = 1;
+      index < smoothed.length - 1;
       index += 1
     ) {
       const previousPoint =
-        smoothedPath[index - 1];
+        smoothed[index - 1];
 
       const currentPoint =
-        smoothedPath[index];
+        smoothed[index];
 
       const nextPoint =
-        smoothedPath[index + 1];
+        smoothed[index + 1];
 
-      const averageRAB =
-        previousPoint.rAB * 0.25 +
-        currentPoint.rAB * 0.50 +
-        nextPoint.rAB * 0.25;
+      next[index] = {
+        rAB:
+          previousPoint.rAB * 0.22 +
+          currentPoint.rAB * 0.56 +
+          nextPoint.rAB * 0.22,
 
-      const averageRBC =
-        previousPoint.rBC * 0.25 +
-        currentPoint.rBC * 0.50 +
-        nextPoint.rBC * 0.25;
-
-      let bestPoint = {
-        rAB: averageRAB,
-        rBC: averageRBC
+        rBC:
+          previousPoint.rBC * 0.22 +
+          currentPoint.rBC * 0.56 +
+          nextPoint.rBC * 0.22
       };
-
-      let bestEnergy = potentialEnergy(
-        averageRAB,
-        averageRBC
-      );
-
-      /*
-        在平滑點周圍做小範圍局部能量投影。
-      */
-
-      const searchRadius = gridStep * 1.30;
-
-      for (let ix = -2; ix <= 2; ix += 1) {
-        for (let iz = -2; iz <= 2; iz += 1) {
-          const candidateRAB = clamp(
-            averageRAB +
-              (ix / 2) *
-              searchRadius,
-            bondMinimum,
-            bondMaximum
-          );
-
-          const candidateRBC = clamp(
-            averageRBC +
-              (iz / 2) *
-              searchRadius,
-            bondMinimum,
-            bondMaximum
-          );
-
-          const candidateEnergy =
-            potentialEnergy(
-              candidateRAB,
-              candidateRBC
-            );
-
-          /*
-            保留前進方向，避免局部投影向後折返。
-          */
-
-          const directionPenalty =
-            0.12 *
-            (
-              (candidateRAB - averageRAB) ** 2 +
-              (candidateRBC - averageRBC) ** 2
-            );
-
-          const candidateScore =
-            candidateEnergy +
-            directionPenalty;
-
-          if (candidateScore < bestEnergy) {
-            bestEnergy = candidateScore;
-
-            bestPoint = {
-              rAB: candidateRAB,
-              rBC: candidateRBC
-            };
-          }
-        }
-      }
-
-      nextPath[index] = bestPoint;
     }
 
-    smoothedPath = nextPath;
+    smoothed = next;
   }
 
-  /*
-    固定真正的反應物與生成物端點。
-  */
-
-  smoothedPath[0] = {
+  smoothed[0] = {
     ...REACTANT_POINT
   };
 
-  smoothedPath[
-    smoothedPath.length - 1
+  smoothed[
+    smoothed.length - 1
   ] = {
     ...PRODUCT_POINT
   };
 
-  minimumEnergyPath = smoothedPath;
+  return smoothed;
+}
 
-  buildPathLengthTable();
+/* =========================================================
+   建立連續平滑反應曲線
+========================================================= */
+
+function buildMinimumEnergyCurve() {
+  if (minimumEnergyPath.length < 2) {
+    minimumEnergyCurve = null;
+    return;
+  }
+
+  /*
+    第一步：刪除過密的網格點。
+  */
+
+  const simplifiedPath =
+    simplifyMinimumEnergyPath(
+      minimumEnergyPath,
+      0.11
+    );
+
+  /*
+    第二步：進行低通平滑。
+  */
+
+  const smoothedPath =
+    smoothMinimumEnergyPath(
+      simplifiedPath,
+      3
+    );
+
+  /*
+    第三步：轉成 centripetal Catmull–Rom 曲線。
+
+    centripetal 模式在急轉彎處較不容易
+    產生迴圈或過度超越控制點。
+  */
+
+  const controlPoints =
+    smoothedPath.map(
+      (point) =>
+        new THREE.Vector3(
+          point.rAB,
+          0,
+          point.rBC
+        )
+    );
+
+  minimumEnergyCurve =
+    new THREE.CatmullRomCurve3(
+      controlPoints,
+      false,
+      "centripetal",
+      0.5
+    );
+
+  /*
+    提高弧長計算解析度，使 getPointAt()
+    的速度更加均勻。
+  */
+
+  minimumEnergyCurve.arcLengthDivisions =
+    600;
+
+  minimumEnergyCurve.updateArcLengths();
 
   console.log(
-    `最低能量路徑已建立，共 ${minimumEnergyPath.length} 個點。`
+    `最低谷路徑：${minimumEnergyPath.length} 個網格點，` +
+    `${controlPoints.length} 個平滑控制點。`
   );
 }
 
 /* =========================================================
-   路徑弧長參數化
-
-   讓動畫沿路徑以較均勻速度前進。
+   從平滑曲線取得反應座標
 ========================================================= */
 
-function buildPathLengthTable() {
-  minimumEnergyPathLengths = [0];
-  minimumEnergyPathTotalLength = 0;
+function getMinimumEnergyPathPoint(
+  progress
+) {
+  const t = clamp(progress, 0, 1);
 
-  for (
-    let index = 1;
-    index < minimumEnergyPath.length;
-    index += 1
-  ) {
-    const previousPoint =
-      minimumEnergyPath[index - 1];
-
-    const currentPoint =
-      minimumEnergyPath[index];
-
-    const segmentLength = Math.hypot(
-      currentPoint.rAB - previousPoint.rAB,
-      currentPoint.rBC - previousPoint.rBC
-    );
-
-    minimumEnergyPathTotalLength +=
-      segmentLength;
-
-    minimumEnergyPathLengths.push(
-      minimumEnergyPathTotalLength
-    );
-  }
-}
-
-function getMinimumEnergyPathPoint(progress) {
-  if (minimumEnergyPath.length === 0) {
+  if (!minimumEnergyCurve) {
     return {
       ...REACTANT_POINT
     };
   }
 
-  const targetLength =
-    clamp(progress, 0, 1) *
-    minimumEnergyPathTotalLength;
+  /*
+    getPointAt() 使用近似弧長參數化，
+    因此動畫速度較均勻。
+  */
 
-  let low = 0;
-  let high =
-    minimumEnergyPathLengths.length - 1;
-
-  while (low < high) {
-    const middle = Math.floor(
-      (low + high) / 2
-    );
-
-    if (
-      minimumEnergyPathLengths[middle] <
-      targetLength
-    ) {
-      low = middle + 1;
-    } else {
-      high = middle;
-    }
-  }
-
-  const nextIndex = clamp(
-    low,
-    1,
-    minimumEnergyPath.length - 1
-  );
-
-  const previousIndex = nextIndex - 1;
-
-  const previousLength =
-    minimumEnergyPathLengths[previousIndex];
-
-  const nextLength =
-    minimumEnergyPathLengths[nextIndex];
-
-  const segmentFraction =
-    nextLength === previousLength
-      ? 0
-      : (
-          targetLength -
-          previousLength
-        ) /
-        (
-          nextLength -
-          previousLength
-        );
-
-  const previousPoint =
-    minimumEnergyPath[previousIndex];
-
-  const nextPoint =
-    minimumEnergyPath[nextIndex];
+  const point =
+    minimumEnergyCurve.getPointAt(t);
 
   return {
-    rAB: mix(
-      previousPoint.rAB,
-      nextPoint.rAB,
-      segmentFraction
+    rAB: clamp(
+      point.x,
+      bondMinimum,
+      bondMaximum
     ),
 
-    rBC: mix(
-      previousPoint.rBC,
-      nextPoint.rBC,
-      segmentFraction
+    rBC: clamp(
+      point.z,
+      bondMinimum,
+      bondMaximum
     )
   };
 }
 
-/*
-  求最低谷路徑的法向量。
-*/
+/* =========================================================
+   取得平滑路徑的法向量
 
-function getMinimumEnergyPathNormal(progress) {
-  const delta = 0.003;
+   用於 (b) 的規律振動。
+========================================================= */
 
-  const previousPoint =
-    getMinimumEnergyPathPoint(
-      clamp(progress - delta, 0, 1)
-    );
+function getMinimumEnergyPathNormal(
+  progress
+) {
+  if (!minimumEnergyCurve) {
+    return {
+      rAB: 0,
+      rBC: 0
+    };
+  }
 
-  const nextPoint =
-    getMinimumEnergyPathPoint(
-      clamp(progress + delta, 0, 1)
-    );
+  const t = clamp(progress, 0, 1);
 
-  const tangentAB =
-    nextPoint.rAB - previousPoint.rAB;
+  const tangent =
+    minimumEnergyCurve.getTangentAt(t);
 
-  const tangentBC =
-    nextPoint.rBC - previousPoint.rBC;
+  const normalAB = -tangent.z;
+  const normalBC = tangent.x;
 
-  const tangentLength = Math.hypot(
-    tangentAB,
-    tangentBC
+  const normalLength = Math.hypot(
+    normalAB,
+    normalBC
   );
 
-  if (tangentLength < 1e-10) {
+  if (normalLength < 1e-10) {
     return {
       rAB: 0,
       rBC: 0
@@ -1140,24 +1175,25 @@ function getMinimumEnergyPathNormal(progress) {
   }
 
   return {
-    rAB: -tangentBC / tangentLength,
-    rBC: tangentAB / tangentLength
+    rAB: normalAB / normalLength,
+    rBC: normalBC / normalLength
   };
 }
 
 /* =========================================================
-   軌跡
+   四種軌跡
 
-   (a) 完全沿搜尋出的最低谷。
-   (b) 在最低谷附近振動。
+   (a)：平滑最低谷路徑，不加入振動。
+   (b)：相同路徑，加入低頻規律振動。
+   (c)、(d)：保持原本行為。
 ========================================================= */
 
 const trajectoryDescriptions = {
   a:
-    "直接反應：系統沿 PES 自動搜尋出的最低能量谷前進，通過最低山口後，AB 斷裂並形成 BC。",
+    "直接反應：系統平順地沿 PES 最低能量谷移動，通過最低山口後，AB 斷裂並形成 BC。",
 
   b:
-    "振動反應：平均運動沿最低能量谷前進，同時在谷底附近進行小幅振動。",
+    "振動反應：平均運動沿平滑最低能量谷前進，並在谷底附近進行規律的小幅振動。",
 
   c:
     "C 接近 AB 後被彈回。AB 只有小幅振動，沒有完全斷裂。",
@@ -1170,7 +1206,7 @@ function getTrajectory(mode, progress) {
   const t = clamp(progress, 0, 1);
 
   /*
-    (a) 完全沿最低能量路徑。
+    (a) 平滑地沿最低谷前進。
   */
 
   if (mode === "a") {
@@ -1178,7 +1214,10 @@ function getTrajectory(mode, progress) {
   }
 
   /*
-    (b) 以最低能量路徑為中心振動。
+    (b) 沿最低谷前進，疊加規律振動。
+
+    振幅由原本約 0.13 Å 降為 0.10 Å；
+    振動次數由約 8 次降為約 5 次。
   */
 
   if (mode === "b") {
@@ -1188,39 +1227,43 @@ function getTrajectory(mode, progress) {
     const normal =
       getMinimumEnergyPathNormal(t);
 
+    /*
+      端點包絡，避免動畫循環時跳動。
+    */
+
     const startEnvelope =
       smootherStep(
-        clamp(t / 0.06, 0, 1)
+        clamp(t / 0.08, 0, 1)
       );
 
     const endEnvelope =
       smootherStep(
         clamp(
-          (1 - t) / 0.06,
+          (1 - t) / 0.08,
           0,
           1
         )
       );
 
     /*
-      找出路徑上的相對能量。
-
-      高能量山口附近自動降低振幅。
+      在高能量山口附近降低振幅。
     */
 
-    const baseRelativeEnergy =
+    const baseEnergy =
       potentialEnergy(
         base.rAB,
         base.rBC
-      ) -
-      energyMinimum;
+      );
+
+    const relativeEnergy =
+      baseEnergy - energyMinimum;
 
     const highEnergySuppression =
       1 -
-      0.82 *
+      0.78 *
       smoothStep(
         clamp(
-          (baseRelativeEnergy - 0.45) /
+          (relativeEnergy - 0.45) /
           1.35,
           0,
           1
@@ -1228,16 +1271,17 @@ function getTrajectory(mode, progress) {
       );
 
     let vibration =
-      0.13 *
+      0.10 *
       startEnvelope *
       endEnvelope *
       highEnergySuppression *
-      Math.sin(16 * Math.PI * t);
+      Math.sin(10 * Math.PI * t);
 
     /*
-      比較法向兩側的位能。
+      檢查振動後的位能。
 
-      如果其中一側太高，縮小振幅，避免穿入高牆。
+      若偏離谷底後能量升高過多，
+      自動縮小振幅。
     */
 
     const candidateRAB =
@@ -1254,14 +1298,10 @@ function getTrajectory(mode, progress) {
         candidateRBC
       );
 
-    const permittedEnergyIncrease = 0.32;
-
     const energyIncrease =
-      candidateEnergy -
-      potentialEnergy(
-        base.rAB,
-        base.rBC
-      );
+      candidateEnergy - baseEnergy;
+
+    const permittedEnergyIncrease = 0.26;
 
     if (
       energyIncrease >
@@ -1270,7 +1310,7 @@ function getTrajectory(mode, progress) {
       vibration *= clamp(
         permittedEnergyIncrease /
         energyIncrease,
-        0.15,
+        0.12,
         1
       );
     }
@@ -1293,7 +1333,7 @@ function getTrajectory(mode, progress) {
   }
 
   /*
-    (c) 維持原本非反應行為。
+    (c) 非反應性彈回。
   */
 
   if (mode === "c") {
@@ -1314,7 +1354,7 @@ function getTrajectory(mode, progress) {
   }
 
   /*
-    (d) 維持原本非反應振動行為。
+    (d) 振動但不反應。
   */
 
   const collision =
@@ -1357,7 +1397,7 @@ function getTrajectory(mode, progress) {
 }
 
 /* =========================================================
-   PES 場景
+   PES 3D 場景
 ========================================================= */
 
 const pesScene = new THREE.Scene();
@@ -1392,7 +1432,10 @@ const pesRenderer =
   });
 
 pesRenderer.setPixelRatio(
-  Math.min(window.devicePixelRatio, 2)
+  Math.min(
+    window.devicePixelRatio,
+    2
+  )
 );
 
 pesRenderer.outputColorSpace =
@@ -1402,13 +1445,15 @@ pesContainer.appendChild(
   pesRenderer.domElement
 );
 
-const pesControls = new OrbitControls(
-  pesCamera,
-  pesRenderer.domElement
-);
+const pesControls =
+  new OrbitControls(
+    pesCamera,
+    pesRenderer.domElement
+  );
 
 pesControls.enableDamping = true;
 pesControls.dampingFactor = 0.06;
+
 pesControls.enablePan = true;
 pesControls.zoomToCursor = true;
 
@@ -1468,7 +1513,7 @@ axesHelper.position.set(
 pesScene.add(axesHelper);
 
 /* =========================================================
-   建立 PES
+   建立 PES 表面
 ========================================================= */
 
 function disposeSurface() {
@@ -1477,6 +1522,7 @@ function disposeSurface() {
   }
 
   pesScene.remove(surfaceMesh);
+
   surfaceMesh.geometry.dispose();
   surfaceMesh.material.dispose();
 
@@ -1635,6 +1681,7 @@ function disposeLine(line) {
   }
 
   pesScene.remove(line);
+
   line.geometry.dispose();
   line.material.dispose();
 }
@@ -1721,7 +1768,7 @@ function createTrajectoryLines() {
 }
 
 /* =========================================================
-   目前狀態標記
+   目前系統狀態標記
 ========================================================= */
 
 function createCurrentStateMarker() {
@@ -1794,7 +1841,10 @@ const moleculeRenderer =
   });
 
 moleculeRenderer.setPixelRatio(
-  Math.min(window.devicePixelRatio, 2)
+  Math.min(
+    window.devicePixelRatio,
+    2
+  )
 );
 
 moleculeRenderer.outputColorSpace =
@@ -1830,6 +1880,10 @@ const moleculeFillLight =
 
 moleculeFillLight.position.set(-5, 2, 4);
 moleculeScene.add(moleculeFillLight);
+
+/* =========================================================
+   原子與化學鍵
+========================================================= */
 
 function createAtom(
   radius,
@@ -1947,7 +2001,8 @@ function updateBond(
     1
   );
 
-  bond.visible = visibility > 0.025;
+  bond.visible =
+    visibility > 0.025;
 }
 
 function updateMolecule(
@@ -2103,10 +2158,11 @@ function updateDataDisplay(
   state,
   progress
 ) {
-  const energy = potentialEnergy(
-    state.rAB,
-    state.rBC
-  );
+  const energy =
+    potentialEnergy(
+      state.rAB,
+      state.rBC
+    );
 
   const relativeEnergy =
     energy - energyMinimum;
@@ -2343,7 +2399,7 @@ function resizeRenderer(
 }
 
 /* =========================================================
-   動畫
+   主動畫
 ========================================================= */
 
 function animate() {
@@ -2448,15 +2504,14 @@ function animate() {
 
 /* =========================================================
    初始化
-
-   順序很重要：
-
-   1. 計算 PES 能量範圍。
-   2. 搜尋最低能量路徑。
-   3. 建立 PES 與軌跡。
 ========================================================= */
 
 calculateEnergyRange();
+
+/*
+  搜尋網格路徑，接著將其簡化並轉為平滑曲線。
+*/
+
 findMinimumEnergyPath();
 
 createPotentialSurface();
