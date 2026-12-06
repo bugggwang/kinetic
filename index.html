@@ -1,25 +1,25 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="UTF-8">
 
   <meta
     name="viewport"
     content="width=device-width, initial-scale=1.0"
-  />
+  >
 
   <meta
     name="description"
-    content="ABC 三原子反應動力學與三維位能面互動模擬"
-  />
+    content="ABC 三原子交換反應的定性位能面與分子運動動畫"
+  >
 
-  <title>ABC 三原子反應動力學</title>
+  <title>ABC 三原子反應位能面</title>
 
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css">
 
   <!--
-    Three.js 與 OrbitControls。
-    主程式和 addons 必須使用相同版本。
+    Three.js 主程式及 OrbitControls。
+    兩者必須使用相同版本。
   -->
   <script type="importmap">
     {
@@ -32,16 +32,18 @@
 </head>
 
 <body>
-  <main class="app-layout">
-    <!-- ===================================================
-         左側控制面板
-    ==================================================== -->
+  <main class="app">
+    <!-- 左側控制面板 -->
     <aside class="control-panel">
-      <div class="app-title">
+      <header class="app-title">
         <p class="eyebrow">Chemical Kinetics</p>
-        <h1>ABC 三原子反應</h1>
-        <p>位能面與分子運動模擬</p>
-      </div>
+
+        <h1>ABC 三原子交換反應</h1>
+
+        <p class="subtitle">
+          教學用定性位能面與分子運動模型
+        </p>
+      </header>
 
       <!-- 軌跡選擇 -->
       <section class="panel-section">
@@ -53,8 +55,8 @@
             class="trajectory-button active"
             data-mode="a"
           >
-            <span class="mode-label">(a)</span>
-            <span class="button-text">直接反應</span>
+            <span class="mode-symbol">(a)</span>
+            <span class="button-name">直接反應</span>
           </button>
 
           <button
@@ -62,8 +64,8 @@
             class="trajectory-button"
             data-mode="b"
           >
-            <span class="mode-label">(b)</span>
-            <span class="button-text">振動反應</span>
+            <span class="mode-symbol">(b)</span>
+            <span class="button-name">振動反應</span>
           </button>
 
           <button
@@ -71,8 +73,8 @@
             class="trajectory-button"
             data-mode="c"
           >
-            <span class="mode-label">(c)</span>
-            <span class="button-text">彈回碰撞</span>
+            <span class="mode-symbol">(c)</span>
+            <span class="button-name">彈回碰撞</span>
           </button>
 
           <button
@@ -80,13 +82,13 @@
             class="trajectory-button"
             data-mode="d"
           >
-            <span class="mode-label">(d)</span>
-            <span class="button-text">振動未反應</span>
+            <span class="mode-symbol">(d)</span>
+            <span class="button-name">振動未反應</span>
           </button>
         </div>
       </section>
 
-      <!-- 動畫控制 -->
+      <!-- 播放控制 -->
       <section class="panel-section">
         <h2>動畫控制</h2>
 
@@ -108,6 +110,22 @@
           </button>
         </div>
 
+        <label class="range-control" for="progressSlider">
+          <span>
+            <span>反應進度</span>
+            <output id="sliderProgressValue">0%</output>
+          </span>
+
+          <input
+            id="progressSlider"
+            type="range"
+            min="0"
+            max="1000"
+            step="1"
+            value="0"
+          >
+        </label>
+
         <label class="range-control" for="speedSlider">
           <span>
             <span>動畫速度</span>
@@ -121,12 +139,12 @@
             max="2.50"
             step="0.05"
             value="1.00"
-          />
+          >
         </label>
 
         <label class="range-control" for="heightSlider">
           <span>
-            <span>位能面高度</span>
+            <span>PES 垂直比例</span>
             <output id="heightValue">1.00×</output>
           </span>
 
@@ -137,7 +155,7 @@
             max="2.50"
             step="0.05"
             value="1.00"
-          />
+          >
         </label>
       </section>
 
@@ -149,7 +167,8 @@
           <input
             id="wireframeCheckbox"
             type="checkbox"
-          />
+          >
+
           <span>位能面網格模式</span>
         </label>
 
@@ -157,8 +176,9 @@
           <input
             id="autoRotateCheckbox"
             type="checkbox"
-          />
-          <span>自動旋轉視角</span>
+          >
+
+          <span>自動旋轉 PES</span>
         </label>
 
         <label class="checkbox-control">
@@ -166,23 +186,24 @@
             id="traceCheckbox"
             type="checkbox"
             checked
-          />
+          >
+
           <span>顯示完整軌跡</span>
         </label>
       </section>
 
       <!-- 操作提示 -->
-      <section class="panel-section interaction-section">
+      <section class="panel-section help-section">
         <h2>3D 操作</h2>
 
         <ul>
-          <li>左鍵拖曳：旋轉</li>
-          <li>滾輪：縮放</li>
+          <li>左鍵拖曳：旋轉視角</li>
+          <li>滑鼠滾輪：縮放</li>
           <li>右鍵拖曳：平移</li>
+          <li>雙擊 PES：重設視角</li>
         </ul>
       </section>
 
-      <!-- 反應式 -->
       <div class="reaction-equation">
         <span>AB + C</span>
         <span class="reaction-arrow">→</span>
@@ -190,14 +211,12 @@
       </div>
     </aside>
 
-    <!-- ===================================================
-         中間：3D 位能面
-    ==================================================== -->
+    <!-- 中央 PES -->
     <section class="surface-card">
       <header class="card-header">
         <div class="header-title">
-          <p>Potential Energy Surface</p>
-          <h2>三維位能面與運動軌跡</h2>
+          <p>Qualitative Potential Energy Surface</p>
+          <h2>定性位能面與反應軌跡</h2>
         </div>
 
         <div class="surface-legend">
@@ -212,7 +231,7 @@
           </span>
 
           <span>
-            <i class="legend-dot current-state"></i>
+            <i class="legend-dot"></i>
             目前狀態
           </span>
         </div>
@@ -224,22 +243,24 @@
         </div>
 
         <div class="axis-label ab-axis">
-          AB 鍵長
+          RABRABRAB／AB 鍵長
         </div>
 
         <div class="axis-label bc-axis">
-          BC 鍵長
+          RBCRBCRBC／BC 鍵長
         </div>
 
-        <div class="surface-instructions">
+        <div class="surface-help">
           拖曳旋轉・滾輪縮放・右鍵平移
+        </div>
+
+        <div class="model-label">
+          Qualitative model PES
         </div>
       </div>
     </section>
 
-    <!-- ===================================================
-         右側：分子動畫與資料
-    ==================================================== -->
+    <!-- 右側區域 -->
     <section class="right-column">
       <!-- 分子動畫 -->
       <article class="molecule-card">
@@ -262,24 +283,29 @@
           class="molecule-container"
         >
           <div id="phaseLabel" class="phase-label">
-            反應物接近
+            C 接近 B
+          </div>
+
+          <div class="molecule-direction">
+            <span>反應座標方向</span>
+            <span class="direction-arrow">→</span>
           </div>
         </div>
 
         <div class="atom-legend">
           <span>
             <i class="atom-dot atom-a"></i>
-            A
+            原子 A
           </span>
 
           <span>
             <i class="atom-dot atom-b"></i>
-            B
+            原子 B
           </span>
 
           <span>
             <i class="atom-dot atom-c"></i>
-            C
+            原子 C
           </span>
         </div>
       </article>
@@ -305,11 +331,11 @@
 
           <div class="data-item">
             <span>BC 鍵長</span>
-            <strong id="rbcDisplay">3.30 Å</strong>
+            <strong id="rbcDisplay">3.45 Å</strong>
           </div>
 
           <div class="data-item">
-            <span>相對位能</span>
+            <span>模型相對位能</span>
             <strong id="energyDisplay">0.000</strong>
           </div>
 
@@ -319,8 +345,8 @@
           </div>
         </div>
 
-        <div class="bond-status-grid">
-          <div class="bond-status-item">
+        <div class="bond-grid">
+          <div class="bond-item">
             <span>AB 鍵</span>
 
             <strong
@@ -331,7 +357,7 @@
             </strong>
           </div>
 
-          <div class="bond-status-item">
+          <div class="bond-item">
             <span>BC 鍵</span>
 
             <strong
@@ -356,11 +382,20 @@
           id="trajectoryDescription"
           class="trajectory-description"
         >
-          A–B 接近 C，通過過渡區域後，AB 斷裂並形成 BC。
+          C 先接近 B，系統沿彎曲反應通道進入中央過渡區，
+          隨後 AB 斷裂並形成 BC。
         </p>
+
+        <div class="model-notice">
+          此圖是教學用定性 PES，不代表特定分子的量子化學計算結果。
+        </div>
       </article>
     </section>
   </main>
+
+  <noscript>
+    此互動頁面需要啟用 JavaScript。
+  </noscript>
 
   <script type="module" src="./app.js"></script>
 </body>
