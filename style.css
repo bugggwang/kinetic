@@ -1,28 +1,29 @@
+/* =========================================================
+   基本設定
+========================================================= */
+
 :root {
   color-scheme: dark;
 
-  --background: #050a12;
-  --panel: rgba(9, 22, 38, 0.96);
-  --panel-secondary: rgba(13, 31, 51, 0.96);
-  --border: rgba(138, 199, 255, 0.2);
+  --background: #050b13;
+  --panel: rgba(10, 23, 39, 0.96);
+  --panel-light: rgba(15, 34, 56, 0.96);
+  --border: rgba(135, 192, 255, 0.18);
 
-  --text: #eff8ff;
-  --muted: #93aac1;
+  --text: #edf7ff;
+  --muted: #94abc2;
 
-  --cyan: #39d9ff;
-  --blue: #4f7fff;
-  --green: #4de7a0;
-  --yellow: #ffd45b;
-  --red: #ff5b74;
+  --cyan: #37d7ff;
+  --blue: #4d7cff;
+  --green: #4ee6a1;
+  --yellow: #ffd45a;
+  --red: #ff5b73;
+  --purple: #a66cff;
 
   --gap: 8px;
   --radius: 13px;
   --header-height: 48px;
 }
-
-/* =========================================================
-   全域設定
-========================================================= */
 
 * {
   box-sizing: border-box;
@@ -41,16 +42,16 @@ body {
   color: var(--text);
   background:
     radial-gradient(
-      circle at 15% 15%,
-      rgba(79, 127, 255, 0.16),
-      transparent 34%
-    ),
-    radial-gradient(
-      circle at 85% 20%,
-      rgba(57, 217, 255, 0.1),
+      circle at 15% 10%,
+      rgba(77, 124, 255, 0.16),
       transparent 32%
     ),
-    linear-gradient(180deg, #081522, #04080e);
+    radial-gradient(
+      circle at 85% 15%,
+      rgba(55, 215, 255, 0.10),
+      transparent 32%
+    ),
+    linear-gradient(180deg, #081522 0%, #04080f 100%);
   font-family:
     Inter,
     "Noto Sans TC",
@@ -68,30 +69,30 @@ button {
   color: inherit;
 }
 
-button:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 2px;
-}
-
 /* =========================================================
-   單一畫面布局
+   整體單畫面版面
 ========================================================= */
 
-.app {
+.app-layout {
   display: grid;
   grid-template-columns:
-    210px
+    205px
     minmax(430px, 1.65fr)
-    minmax(300px, 0.8fr);
+    minmax(295px, 0.8fr);
   grid-template-rows: minmax(0, 1fr);
   gap: var(--gap);
 
   width: 100vw;
   height: 100dvh;
+
+  margin: 0;
   padding: var(--gap);
   overflow: hidden;
 }
+
+/* =========================================================
+   通用卡片樣式
+========================================================= */
 
 .control-panel,
 .surface-card,
@@ -104,7 +105,8 @@ input:focus-visible {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--panel);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(16px);
 }
 
 /* =========================================================
@@ -119,20 +121,20 @@ input:focus-visible {
 
 .app-title {
   flex: 0 0 auto;
-  padding: 13px 12px 11px;
+  padding: 14px 12px 12px;
   border-bottom: 1px solid var(--border);
   background:
     linear-gradient(
       135deg,
-      rgba(57, 217, 255, 0.1),
-      rgba(79, 127, 255, 0.04)
+      rgba(55, 215, 255, 0.09),
+      rgba(77, 124, 255, 0.05)
     );
 }
 
-.eyebrow {
+.app-title .eyebrow {
   margin: 0 0 4px;
   color: var(--cyan);
-  font-size: 0.54rem;
+  font-size: 0.55rem;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -144,22 +146,23 @@ input:focus-visible {
   line-height: 1.25;
 }
 
-.subtitle {
+.app-title > p:last-child {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 0.6rem;
-  line-height: 1.45;
+  font-size: 0.62rem;
 }
 
 .panel-section {
   flex: 0 0 auto;
-  padding: 9px 11px;
+  padding: 10px 11px;
   border-bottom: 1px solid var(--border);
 }
 
 .panel-section h2 {
   margin: 0 0 7px;
-  font-size: 0.69rem;
+  color: var(--text);
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
 }
 
 /* 軌跡按鈕 */
@@ -171,22 +174,21 @@ input:focus-visible {
 }
 
 .trajectory-button {
-  display: flex;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px;
   align-items: center;
-  justify-content: center;
 
   min-height: 32px;
-  padding: 5px;
+  padding: 5px 6px;
 
   border: 1px solid var(--border);
   border-radius: 8px;
 
   color: var(--muted);
   background: rgba(255, 255, 255, 0.025);
-  font-size: 0.58rem;
+  font-size: 0.59rem;
   cursor: pointer;
-
   transition:
     border-color 150ms ease,
     color 150ms ease,
@@ -196,7 +198,7 @@ input:focus-visible {
 
 .trajectory-button:hover {
   color: var(--text);
-  border-color: rgba(57, 217, 255, 0.65);
+  border-color: rgba(55, 215, 255, 0.65);
   transform: translateY(-1px);
 }
 
@@ -206,18 +208,24 @@ input:focus-visible {
   background:
     linear-gradient(
       135deg,
-      rgba(57, 217, 255, 0.17),
-      rgba(79, 127, 255, 0.11)
+      rgba(55, 215, 255, 0.17),
+      rgba(77, 124, 255, 0.12)
     );
-  box-shadow: 0 0 14px rgba(57, 217, 255, 0.08);
+  box-shadow: 0 0 16px rgba(55, 215, 255, 0.08);
 }
 
-.mode-symbol {
+.mode-label {
   color: var(--yellow);
   font-weight: 800;
 }
 
-/* 控制按鈕 */
+.button-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 播放按鈕 */
 
 .button-row {
   display: grid;
@@ -229,8 +237,9 @@ input:focus-visible {
 .secondary-button {
   min-height: 31px;
   padding: 5px 7px;
+
   border-radius: 8px;
-  font-size: 0.61rem;
+  font-size: 0.62rem;
   cursor: pointer;
 }
 
@@ -238,17 +247,13 @@ input:focus-visible {
   border: none;
   color: #03131c;
   background:
-    linear-gradient(
-      135deg,
-      var(--cyan),
-      #70edbd
-    );
+    linear-gradient(135deg, var(--cyan), #70edbd);
   font-weight: 800;
 }
 
 .secondary-button {
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.035);
 }
 
 .primary-button:hover,
@@ -266,9 +271,11 @@ input:focus-visible {
 
 .range-control > span {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+
   color: var(--muted);
-  font-size: 0.59rem;
+  font-size: 0.6rem;
 }
 
 .range-control output {
@@ -281,7 +288,6 @@ input[type="range"] {
   height: 13px;
   margin: 0;
   accent-color: var(--cyan);
-  cursor: pointer;
 }
 
 /* 核取方塊 */
@@ -290,9 +296,10 @@ input[type="range"] {
   display: flex;
   gap: 6px;
   align-items: center;
+
   margin: 5px 0;
   color: var(--muted);
-  font-size: 0.59rem;
+  font-size: 0.6rem;
   cursor: pointer;
 }
 
@@ -303,16 +310,17 @@ input[type="range"] {
   accent-color: var(--cyan);
 }
 
-.help-section {
+.interaction-section {
   flex: 1 1 auto;
   min-height: 0;
 }
 
-.help-section ul {
+.interaction-section ul {
   margin: 0;
   padding-left: 16px;
+
   color: var(--muted);
-  font-size: 0.57rem;
+  font-size: 0.59rem;
   line-height: 1.65;
 }
 
@@ -323,11 +331,11 @@ input[type="range"] {
   justify-content: center;
 
   flex: 0 0 auto;
-  min-height: 39px;
-  padding: 7px;
+  min-height: 40px;
+  padding: 8px;
 
   color: var(--text);
-  background: rgba(57, 217, 255, 0.04);
+  background: rgba(55, 215, 255, 0.04);
   font-size: 0.68rem;
   font-weight: 700;
 }
@@ -338,7 +346,7 @@ input[type="range"] {
 }
 
 /* =========================================================
-   共用卡片標題
+   卡片標題
 ========================================================= */
 
 .card-header {
@@ -352,7 +360,7 @@ input[type="range"] {
   padding: 7px 11px;
 
   border-bottom: 1px solid var(--border);
-  background: rgba(5, 15, 26, 0.6);
+  background: rgba(6, 16, 28, 0.56);
 }
 
 .header-title {
@@ -362,22 +370,24 @@ input[type="range"] {
 .header-title p {
   margin: 0 0 2px;
   color: var(--cyan);
-  font-size: 0.49rem;
+  font-size: 0.5rem;
   font-weight: 800;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .header-title h2 {
   overflow: hidden;
   margin: 0;
-  font-size: 0.75rem;
+
+  font-size: 0.76rem;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 /* =========================================================
-   中央 PES
+   中間 3D 位能面
 ========================================================= */
 
 .surface-card {
@@ -385,11 +395,14 @@ input[type="range"] {
   grid-template-rows:
     var(--header-height)
     minmax(0, 1fr);
+
+  width: 100%;
   height: 100%;
 }
 
 .three-container {
   position: relative;
+
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -398,10 +411,10 @@ input[type="range"] {
   background:
     radial-gradient(
       circle at center,
-      rgba(36, 77, 117, 0.23),
+      rgba(37, 79, 119, 0.24),
       transparent 58%
     ),
-    #040a12;
+    linear-gradient(180deg, #081421, #030810);
 }
 
 .three-container canvas,
@@ -414,9 +427,10 @@ input[type="range"] {
 .surface-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 9px;
+
   color: var(--muted);
-  font-size: 0.51rem;
+  font-size: 0.52rem;
 }
 
 .surface-legend span {
@@ -445,24 +459,29 @@ input[type="range"] {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+}
+
+.current-state {
   background: var(--red);
   box-shadow: 0 0 8px var(--red);
 }
 
 .axis-label,
-.surface-help,
-.model-label {
+.surface-instructions {
   position: absolute;
-  z-index: 5;
+  z-index: 4;
 
-  padding: 4px 6px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 6px;
 
   color: var(--muted);
-  background: rgba(2, 8, 14, 0.75);
-  font-size: 0.53rem;
+  background: rgba(2, 8, 14, 0.72);
+  font-size: 0.55rem;
   pointer-events: none;
+}
+
+.axis-label {
+  padding: 4px 6px;
 }
 
 .energy-axis {
@@ -480,15 +499,10 @@ input[type="range"] {
   left: 8px;
 }
 
-.surface-help {
+.surface-instructions {
   top: 8px;
   right: 8px;
-}
-
-.model-label {
-  right: 8px;
-  bottom: 34px;
-  color: var(--yellow);
+  padding: 4px 7px;
 }
 
 /* =========================================================
@@ -498,8 +512,8 @@ input[type="range"] {
 .right-column {
   display: grid;
   grid-template-rows:
-    minmax(245px, 1.06fr)
-    minmax(245px, 0.94fr);
+    minmax(245px, 1.08fr)
+    minmax(245px, 0.92fr);
   gap: var(--gap);
 
   min-width: 0;
@@ -517,10 +531,14 @@ input[type="range"] {
     var(--header-height)
     minmax(0, 1fr)
     27px;
+
+  min-width: 0;
+  min-height: 0;
 }
 
 .molecule-container {
   position: relative;
+
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -529,46 +547,26 @@ input[type="range"] {
   background:
     radial-gradient(
       circle at center,
-      rgba(44, 93, 139, 0.22),
-      transparent 56%
+      rgba(43, 91, 136, 0.22),
+      transparent 55%
     ),
     #050d16;
 }
 
 .phase-label {
   position: absolute;
+  z-index: 4;
   right: 7px;
   bottom: 7px;
-  z-index: 5;
 
   padding: 4px 7px;
   border: 1px solid var(--border);
   border-radius: 999px;
 
   color: var(--muted);
-  background: rgba(3, 10, 17, 0.78);
-  font-size: 0.51rem;
+  background: rgba(3, 10, 17, 0.76);
+  font-size: 0.53rem;
   pointer-events: none;
-}
-
-.molecule-direction {
-  position: absolute;
-  left: 7px;
-  bottom: 7px;
-  z-index: 5;
-
-  display: flex;
-  gap: 5px;
-  align-items: center;
-
-  color: var(--muted);
-  font-size: 0.48rem;
-  pointer-events: none;
-}
-
-.direction-arrow {
-  color: var(--cyan);
-  font-size: 0.75rem;
 }
 
 .atom-legend {
@@ -578,8 +576,9 @@ input[type="range"] {
   justify-content: center;
 
   border-top: 1px solid var(--border);
+
   color: var(--muted);
-  font-size: 0.55rem;
+  font-size: 0.56rem;
 }
 
 .atom-legend span {
@@ -608,9 +607,11 @@ input[type="range"] {
 
 .status-badge {
   flex: 0 0 auto;
+
   padding: 5px 7px;
   border-radius: 999px;
-  font-size: 0.51rem;
+
+  font-size: 0.52rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -636,13 +637,15 @@ input[type="range"] {
     auto
     auto
     auto
-    minmax(0, 1fr)
-    auto;
+    minmax(0, 1fr);
+
+  min-width: 0;
+  min-height: 0;
 }
 
 .mode-display {
   color: var(--yellow);
-  font-size: 0.88rem;
+  font-size: 0.9rem;
 }
 
 .data-grid {
@@ -667,25 +670,26 @@ input[type="range"] {
 
 .data-item span {
   color: var(--muted);
-  font-size: 0.51rem;
+  font-size: 0.52rem;
 }
 
 .data-item strong {
   color: var(--cyan);
-  font-size: 0.67rem;
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }
 
-.bond-grid {
+.bond-status-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
   margin: 0 8px;
 }
 
-.bond-item {
+.bond-status-item {
   display: grid;
   gap: 2px;
+
   min-width: 0;
   padding: 5px 6px;
 
@@ -693,12 +697,13 @@ input[type="range"] {
   border-radius: 7px;
 
   color: var(--muted);
-  font-size: 0.51rem;
+  font-size: 0.52rem;
 }
 
-.bond-item strong {
+.bond-status-item strong {
   overflow: hidden;
-  font-size: 0.54rem;
+
+  font-size: 0.55rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -722,13 +727,15 @@ input[type="range"] {
 .progress-track {
   overflow: hidden;
   height: 5px;
+
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
 }
 
 .progress-bar {
-  width: 0;
+  width: 0%;
   height: 100%;
+
   border-radius: inherit;
   background:
     linear-gradient(
@@ -742,23 +749,12 @@ input[type="range"] {
 .trajectory-description {
   align-self: center;
   overflow: hidden;
-  margin: 5px 8px 4px;
+
+  margin: 5px 8px 7px;
+
   color: var(--muted);
-  font-size: 0.54rem;
-  line-height: 1.42;
-}
-
-.model-notice {
-  margin: 0 8px 7px;
-  padding: 5px 6px;
-
-  border: 1px solid rgba(255, 212, 91, 0.18);
-  border-radius: 6px;
-
-  color: #dbc987;
-  background: rgba(255, 212, 91, 0.05);
-  font-size: 0.47rem;
-  line-height: 1.35;
+  font-size: 0.56rem;
+  line-height: 1.4;
 }
 
 /* =========================================================
@@ -770,54 +766,58 @@ input[type="range"] {
     --header-height: 42px;
   }
 
-  .app {
+  .app-layout {
     grid-template-columns:
       190px
-      minmax(390px, 1.7fr)
-      minmax(270px, 0.78fr);
+      minmax(400px, 1.7fr)
+      minmax(275px, 0.78fr);
   }
 
   .app-title {
-    padding: 8px 9px;
+    padding: 9px 10px 8px;
   }
 
   .app-title h1 {
-    font-size: 0.84rem;
+    font-size: 0.85rem;
   }
 
-  .subtitle {
+  .app-title > p:last-child {
     display: none;
   }
 
   .panel-section {
-    padding: 6px 9px;
+    padding: 7px 9px;
   }
 
   .panel-section h2 {
-    margin-bottom: 4px;
+    margin-bottom: 5px;
   }
 
-  .trajectory-button,
+  .trajectory-button {
+    min-height: 27px;
+    padding: 3px 5px;
+  }
+
   .primary-button,
   .secondary-button {
-    min-height: 26px;
+    min-height: 27px;
   }
 
   .range-control {
-    margin-top: 4px;
+    margin-top: 5px;
   }
 
   .checkbox-control {
     margin: 3px 0;
   }
 
-  .help-section {
+  .interaction-section {
     display: none;
   }
 
   .reaction-equation {
-    min-height: 30px;
-    padding: 4px;
+    min-height: 31px;
+    padding: 5px;
   }
 
   .right-column {
@@ -825,42 +825,41 @@ input[type="range"] {
   }
 
   .trajectory-description {
-    font-size: 0.5rem;
-  }
-
-  .model-notice {
-    display: none;
+    font-size: 0.52rem;
   }
 }
 
 /* =========================================================
-   中等寬度桌面
+   中等寬度螢幕
 ========================================================= */
 
 @media (max-width: 1100px) {
-  .app {
+  .app-layout {
     grid-template-columns:
       180px
       minmax(350px, 1.45fr)
       minmax(245px, 0.75fr);
   }
 
-  .surface-legend,
-  .surface-help {
+  .surface-legend {
     display: none;
   }
 
-  .button-name {
+  .surface-instructions {
+    display: none;
+  }
+
+  .button-text {
     font-size: 0.54rem;
   }
 }
 
 /* =========================================================
-   平板
+   平板版
 ========================================================= */
 
 @media (max-width: 820px) {
-  .app {
+  .app-layout {
     grid-template-columns:
       145px
       minmax(0, 1fr);
@@ -887,12 +886,27 @@ input[type="range"] {
     grid-template-rows: minmax(0, 1fr);
   }
 
+  .app-title {
+    padding: 9px;
+  }
+
+  .app-title h1 {
+    font-size: 0.78rem;
+  }
+
   .trajectory-buttons {
     grid-template-columns: 1fr;
   }
 
-  .display-section,
-  .help-section {
+  .trajectory-button {
+    min-height: 27px;
+  }
+
+  .display-section {
+    display: none;
+  }
+
+  .interaction-section {
     display: none;
   }
 
@@ -902,15 +916,17 @@ input[type="range"] {
       minmax(0, 1fr);
   }
 
-  .atom-legend,
-  .trajectory-description,
-  .model-notice {
+  .atom-legend {
+    display: none;
+  }
+
+  .trajectory-description {
     display: none;
   }
 }
 
 /* =========================================================
-   手機
+   手機版
 ========================================================= */
 
 @media (max-width: 580px) {
@@ -920,23 +936,24 @@ input[type="range"] {
     --radius: 9px;
   }
 
-  .app {
+  .app-layout {
     grid-template-columns:
       105px
       minmax(0, 1fr);
     grid-template-rows:
       minmax(0, 1.25fr)
       minmax(0, 0.75fr);
+
     padding: 5px;
   }
 
-  .eyebrow,
-  .subtitle {
+  .app-title .eyebrow,
+  .app-title > p:last-child {
     display: none;
   }
 
   .app-title h1 {
-    font-size: 0.64rem;
+    font-size: 0.65rem;
   }
 
   .app-title {
@@ -952,10 +969,13 @@ input[type="range"] {
   }
 
   .trajectory-button {
-    min-height: 25px;
+    display: flex;
+    justify-content: center;
+    min-height: 26px;
+    font-size: 0.52rem;
   }
 
-  .button-name {
+  .button-text {
     display: none;
   }
 
@@ -963,8 +983,18 @@ input[type="range"] {
     grid-template-columns: 1fr;
   }
 
+  .primary-button,
+  .secondary-button {
+    min-height: 25px;
+    font-size: 0.52rem;
+  }
+
+  .range-control > span {
+    font-size: 0.5rem;
+  }
+
   .display-section,
-  .help-section,
+  .interaction-section,
   .reaction-equation {
     display: none;
   }
@@ -982,12 +1012,23 @@ input[type="range"] {
   }
 
   .header-title h2 {
-    font-size: 0.61rem;
+    font-size: 0.62rem;
   }
 
-  .surface-help,
-  .surface-legend,
-  .model-label {
+  .card-header {
+    padding: 5px 7px;
+  }
+
+  .surface-instructions,
+  .surface-legend {
     display: none;
+  }
+
+  .status-badge {
+    font-size: 0.46rem;
+  }
+
+  .axis-label {
+    font-size: 0.46rem;
   }
 }
